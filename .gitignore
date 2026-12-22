@@ -22,3 +22,8 @@ frontend/dist/
 .idea/
 .vscode/
 .DS_Store
+
+# Local reports
+REPORT.md
+GCP-REPORT.md
+BILLING-SLOT-CHECK.md

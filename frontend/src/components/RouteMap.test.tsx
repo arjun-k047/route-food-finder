@@ -1,0 +1,127 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, waitFor, within } from "@testing-library/react";
+import { RouteMap } from "./RouteMap";
+import type { Place, Route } from "../types";
+
+const loader = vi.hoisted(() => ({ loadGoogleMaps: vi.fn() }));
+vi.mock("../mapsLoader", () => loader);
+
+const route: Route = {
+  encoded_polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+  distance_meters: 142000,
+  duration_seconds: 9000,
+};
+
+const place = (id: string, lat: number | null, lng: number | null): Place => ({
+  id,
+  name: `Example ${id}`,
+  rating: 4.5,
+  user_rating_count: 10,
+  address: null,
+  latitude: lat,
+  longitude: lng,
+  google_maps_uri: null,
+  open_now: null,
+  price_level: null,
+});
+
+function fakeMaps() {
+  const made = { maps: [] as any[], polylines: [] as any[], markers: [] as any[] };
+  class FakeMap {
+    fitBounds = vi.fn();
+    constructor(public el: HTMLElement, public opts: unknown) {
+      made.maps.push(this);
+    }
+  }
+  class FakeOverlay {
+    setMap = vi.fn();
+    constructor(public opts: any) {}
+  }
+  class FakePolyline extends FakeOverlay {
+    constructor(opts: any) {
+      super(opts);
+      made.polylines.push(this);
+    }
+  }
+  class FakeMarker extends FakeOverlay {
+    constructor(opts: any) {
+      super(opts);
+      made.markers.push(this);
+    }
+  }
+  class FakeBounds {
+    points: unknown[] = [];
+    extend(p: unknown) {
+      this.points.push(p);
+      return this;
+    }
+  }
+  const ns = { Map: FakeMap, Polyline: FakePolyline, Marker: FakeMarker, LatLngBounds: FakeBounds };
+  return { ns, made };
+}
+
+beforeEach(() => loader.loadGoogleMaps.mockReset());
+
+describe("RouteMap", () => {
+  it("shows a notice and loads nothing without a browser key", () => {
+    render(<RouteMap browserKey="" route={null} places={[]} />);
+    const region = screen.getByRole("region", { name: "Map" });
+    expect(region).toHaveTextContent(/map is not configured/i);
+    expect(loader.loadGoogleMaps).not.toHaveBeenCalled();
+  });
+
+  it("loads Google Maps with the key and creates a map", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    render(<RouteMap browserKey="browser-key" route={null} places={[]} />);
+    await waitFor(() => expect(made.maps).toHaveLength(1));
+    expect(loader.loadGoogleMaps).toHaveBeenCalledWith("browser-key");
+  });
+
+  it("draws the decoded route and fits the map to it", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    render(<RouteMap browserKey="k" route={route} places={[]} />);
+    await waitFor(() => expect(made.polylines).toHaveLength(1));
+    expect(made.polylines[0].opts.path).toEqual([
+      { lat: 38.5, lng: -120.2 },
+      { lat: 40.7, lng: -120.95 },
+      { lat: 43.252, lng: -126.453 },
+    ]);
+    expect(made.polylines[0].opts.map).toBe(made.maps[0]);
+    expect(made.maps[0].fitBounds).toHaveBeenCalled();
+  });
+
+  it("adds a pin for each place with coordinates", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
+    render(<RouteMap browserKey="k" route={route} places={places} />);
+    await waitFor(() => expect(made.markers).toHaveLength(2));
+    expect(made.markers.map((m) => m.opts.title)).toEqual(["Example a", "Example c"]);
+    expect(made.markers[0].opts.position).toEqual({ lat: 10, lng: 76 });
+  });
+
+  it("clears old overlays when new results arrive", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    const { rerender } = render(<RouteMap browserKey="k" route={route} places={[place("a", 10, 76)]} />);
+    await waitFor(() => expect(made.markers).toHaveLength(1));
+    rerender(<RouteMap browserKey="k" route={route} places={[place("b", 11, 77)]} />);
+    await waitFor(() => expect(made.markers).toHaveLength(2));
+    expect(made.markers[0].setMap).toHaveBeenCalledWith(null);
+    expect(made.polylines[0].setMap).toHaveBeenCalledWith(null);
+    expect(made.maps).toHaveLength(1);
+  });
+
+  it("shows the route summary", () => {
+    render(<RouteMap browserKey="" route={route} places={[]} />);
+    expect(within(screen.getByRole("region", { name: "Map" })).getByText("142 km · 2 h 30 min")).toBeInTheDocument();
+  });
+
+  it("shows an error when Google Maps fails to load", async () => {
+    loader.loadGoogleMaps.mockRejectedValue(new Error("Google Maps failed to load"));
+    render(<RouteMap browserKey="k" route={null} places={[]} />);
+    expect(await screen.findByText("The map could not be loaded.")).toBeInTheDocument();
+  });
+});

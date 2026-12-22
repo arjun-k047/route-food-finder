@@ -3,6 +3,8 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 
+vi.mock("./mapsLoader", () => ({ loadGoogleMaps: vi.fn(() => new Promise(() => {})) }));
+
 afterEach(() => vi.unstubAllGlobals());
 
 const result = {
@@ -24,8 +26,14 @@ const result = {
   attribution: "Google Maps",
 };
 
-function mockFetch(status: number, body: unknown) {
-  const fn = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+function mockFetch(status: number, body: unknown, browserKey = "") {
+  const fn = vi.fn((url: string) =>
+    Promise.resolve(
+      url === "/api/config"
+        ? new Response(JSON.stringify({ maps_browser_key: browserKey }), { status: 200 })
+        : new Response(JSON.stringify(body), { status }),
+    ),
+  );
   vi.stubGlobal("fetch", fn);
   return fn;
 }
@@ -39,6 +47,7 @@ async function search() {
 
 describe("App", () => {
   it("shows the heading, form and map area on load", () => {
+    mockFetch(200, result);
     render(<App />);
     expect(screen.getByRole("heading", { level: 1, name: "Route Food Finder" })).toBeInTheDocument();
     expect(screen.getByRole("region", { name: "Map" })).toBeInTheDocument();
@@ -85,5 +94,23 @@ describe("App", () => {
     render(<App />);
     await search();
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches. Please wait a moment.");
+  });
+
+  it("fetches the runtime map config on load", async () => {
+    const fetchMock = mockFetch(200, result);
+    render(<App />);
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/config"));
+  });
+
+  it("still works when the config request fails", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) =>
+      url === "/api/config"
+        ? Promise.reject(new TypeError("offline"))
+        : Promise.resolve(new Response(JSON.stringify(result), { status: 200 })),
+    ));
+    render(<App />);
+    expect(await screen.findByText(/map is not configured/i)).toBeInTheDocument();
+    await search();
+    expect(await screen.findByText("Example Highway Kitchen")).toBeInTheDocument();
   });
 });
