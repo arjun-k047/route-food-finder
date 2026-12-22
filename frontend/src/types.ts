@@ -9,6 +9,24 @@ export interface SearchRequest {
   filters: SearchFilters;
 }
 
+export type RadiusKm = 2 | 5 | 10;
+
+export interface NearbyRequest {
+  location: string;
+  radius_km: RadiusKm;
+  filters: SearchFilters;
+}
+
+export interface Area {
+  center: { latitude: number; longitude: number };
+  radius_km: number;
+}
+
+export interface NearbyResponse extends Area {
+  places: Place[];
+  attribution: string;
+}
+
 export interface Route {
   encoded_polyline: string;
   distance_meters: number;

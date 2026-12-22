@@ -1,14 +1,17 @@
 # Route Food Finder
 
-A web app that finds well-rated restaurants along the road ahead. Enter a starting point and a destination, set a minimum rating, and get restaurants near the driving route, ranked by rating and review count.
+A web app that finds well-rated restaurants along the road ahead, or around a single place. Enter a starting point and a destination, or one place and a radius, set a minimum rating, and get a ranked list with a short reason for each result.
 
-> **Status:** early development. The app runs locally against live Google Maps Platform APIs. It is not yet deployed.
+> **Status:** early development, deployed on Google Cloud Run.
 
 ## How it works
 
 1. The backend asks the [Google Routes API](https://developers.google.com/maps/documentation/routes) for the driving route and its encoded polyline.
 2. It passes that polyline to [Places API (New) Text Search](https://developers.google.com/maps/documentation/places/web-service/text-search) with `searchAlongRouteParameters`, so results are restaurants along the route rather than near a single point.
-3. Results below the chosen rating are dropped, the rest are sorted by rating and then by review count, and the frontend lists them beside a Google map that shows the route and a numbered pin for each result.
+3. Results below the chosen rating are dropped. Each remaining place gets a review-weighted score (a Bayesian average that pulls ratings with few reviews toward 3.8, so a 5.0 from three reviews does not beat a 4.6 from two thousand) and its distance from the origin along the route.
+4. The frontend lists results in driving order from the origin by default, with a **Best rated** option, beside a Google map that shows the route, start and destination markers, and a numbered pin for each result.
+
+**Around a place** works the same way without a route: a place name (or a `lat,lng` pair, or the browser's location) and a radius of 2, 5 or 10 km. A named place is located with one Text Search call, then a second Text Search is biased to that circle. Places outside the radius are dropped, and the score is the review-weighted rating less 0.04 per km, enough to break near ties in favour of the closer place without burying a clearly better one.
 
 Redis is used only for per-client rate limiting and a daily cap on Google API calls. No place content is stored.
 
@@ -31,11 +34,12 @@ backend/
     config.py     Settings, read from environment variables only
     guards.py     Rate limiter and daily cost guard
     main.py       FastAPI app factory
+    ranking.py    Review-weighted scores, distances and reasons
     store.py      In-memory and Redis counter stores
   tests/
 frontend/
   src/
-    components/   Search form, results list, Google map
+    components/   Search forms, results list, Google map
     api.ts        API client
     mapsLoader.ts Loads the Maps JavaScript API with the runtime browser key
     polyline.ts   Encoded polyline decoder
@@ -71,12 +75,24 @@ Returns `{"maps_browser_key": "...", "maps_map_id": "..."}`, the referrer-restri
 
 | Status | Meaning |
 | --- | --- |
-| 200 | Route and ranked places |
+| 200 | Route and ranked places. Each place carries `score`, `along_route_km` and `reason` |
 | 404 | No driving route between the two places |
 | 422 | Invalid request |
 | 429 | Per-client rate limit reached (see `Retry-After`) |
 | 502 | A Google service failed |
 | 503 | Server key not configured, or the daily call budget is spent |
+
+### `POST /api/nearby`
+
+```json
+{
+  "location": "Example Market, Exampletown",
+  "radius_km": 5,
+  "filters": { "min_rating": 4.0, "open_now": false }
+}
+```
+
+`location` accepts a place name or a `lat,lng` pair; a `lat,lng` pair skips the locate call. `radius_km` is 2, 5 or 10 (default 5). Filters are the same as for `/api/search`. The response has `center`, `radius_km`, `places` (each with `score`, `distance_km` and `reason`, best first) and `attribution`. Status codes match `/api/search`; 404 means the place could not be found.
 
 ## Configuration
 
@@ -89,7 +105,7 @@ All settings come from environment variables. Copy `.env.example` to `.env` for 
 | `GOOGLE_MAPS_MAP_ID` | Map ID for the Maps JavaScript API, required by Advanced Markers. Create one in the Cloud console under Google Maps Platform > Map management (type JavaScript). | empty (uses Google's `DEMO_MAP_ID`, for development only) |
 | `REDIS_URL` | Redis connection URL. Use `rediss://` for TLS. Empty uses an in-memory store. | empty |
 | `RATE_LIMIT_PER_MINUTE` | Searches allowed per client IP per minute. | `10` |
-| `DAILY_GOOGLE_CALL_BUDGET` | Google calls allowed per UTC day across all users. Each search uses up to two. | `200` |
+| `DAILY_GOOGLE_CALL_BUDGET` | Google calls allowed per UTC day across all users. Each search uses up to two (a route search, or a search around a named place). | `200` |
 | `CORS_ORIGINS` | Comma-separated origins allowed in development. | empty |
 
 ## Local development

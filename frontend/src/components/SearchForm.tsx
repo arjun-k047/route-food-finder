@@ -1,12 +1,11 @@
 import { useState, type FormEvent } from "react";
 import type { SearchRequest } from "../types";
+import { Filters } from "./Filters";
 
 interface Props {
   onSearch: (request: SearchRequest) => void;
   busy: boolean;
 }
-
-const RATINGS = [3.5, 4, 4.5];
 
 export function SearchForm({ onSearch, busy }: Props) {
   const [origin, setOrigin] = useState("");
@@ -70,32 +69,12 @@ export function SearchForm({ onSearch, busy }: Props) {
         </button>
       </div>
 
-      <div className="filters">
-        <div className="rating" role="radiogroup" aria-labelledby="rating-label">
-          <span id="rating-label" className="field-label">
-            Minimum rating
-          </span>
-          <div className="chips">
-            {RATINGS.map((r) => (
-              <label key={r} className="chip">
-                <input
-                  type="radio"
-                  name="min-rating"
-                  value={r}
-                  checked={minRating === r}
-                  onChange={() => setMinRating(r)}
-                  aria-label={`${r.toFixed(1)} and up`}
-                />
-                <span aria-hidden="true">{r.toFixed(1)}+</span>
-              </label>
-            ))}
-          </div>
-        </div>
-        <label className="toggle">
-          <input type="checkbox" checked={openNow} onChange={(e) => setOpenNow(e.target.checked)} />
-          <span>Open now</span>
-        </label>
-      </div>
+      <Filters
+        minRating={minRating}
+        onMinRating={setMinRating}
+        openNow={openNow}
+        onOpenNow={setOpenNow}
+      />
 
       <button type="submit" className="primary" disabled={!ready}>
         {busy ? "Searching…" : "Find food"}

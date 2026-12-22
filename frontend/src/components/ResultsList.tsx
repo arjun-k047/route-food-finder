@@ -5,22 +5,33 @@ interface Props {
   attribution: string;
   minRating: number;
   openNow: boolean;
+  /** Where the search looked, e.g. "along this route" or "within 5 km". */
+  scope?: string;
+  /** Suggestion when the filters are already as loose as they go. */
+  widen?: string;
 }
 
-function hint(minRating: number, openNow: boolean): string {
+function hint(minRating: number, openNow: boolean, widen: string): string {
   if (minRating > 3.5) return openNow ? "Try 3.5 and up, or turn off Open now." : "Try 3.5 and up.";
   if (openNow) return "Try turning off Open now.";
-  return "Try a different destination or a longer stretch of road.";
+  return widen;
 }
 
-export function ResultsList({ places, attribution, minRating, openNow }: Props) {
+export function ResultsList({
+  places,
+  attribution,
+  minRating,
+  openNow,
+  scope = "along this route",
+  widen = "Try a different destination or a longer stretch of road.",
+}: Props) {
   if (places.length === 0) {
     return (
       <div className="notice">
         <p className="notice-title">
-          No restaurants rated {minRating.toFixed(1)} or higher along this route.
+          No restaurants rated {minRating.toFixed(1)} or higher {scope}.
         </p>
-        <p>{hint(minRating, openNow)}</p>
+        <p>{hint(minRating, openNow, widen)}</p>
       </div>
     );
   }

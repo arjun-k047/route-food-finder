@@ -102,6 +102,74 @@ main {
   color: var(--dust);
 }
 
+/* Search mode: a two-lane segmented switch */
+.mode {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: 1.25rem 1.5rem 0;
+  padding: 0.25rem;
+  background: var(--shoulder);
+  border: 1px solid var(--verge);
+  border-radius: 0.6rem;
+}
+
+.mode-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.mode-option input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mode-option span {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  font-size: var(--step--1);
+  font-weight: 600;
+  text-align: center;
+  color: var(--dust);
+  border-radius: 0.4rem;
+  transition: background-color 120ms, color 120ms;
+}
+
+.mode-option input:checked + span {
+  color: var(--asphalt);
+  background: var(--milestone);
+}
+
+.mode-option input:focus-visible + span {
+  outline: 2px solid var(--lane);
+  outline-offset: 2px;
+}
+
+.mode-option input:disabled {
+  cursor: progress;
+}
+
+/* Single place: field with a locate button */
+.place-field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: start;
+  gap: 0.5rem;
+}
+
+.locate:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
+.field-error {
+  margin: -0.5rem 0 0;
+  font-size: var(--step--1);
+  color: var(--danger);
+}
+
 /* From and To, joined by a dashed lane line */
 .route-fields {
   display: grid;
@@ -203,6 +271,7 @@ main {
 
 .chips {
   display: flex;
+  width: fit-content;
   margin-top: 0.3rem;
   border: 1px solid var(--verge);
   border-radius: 0.5rem;
@@ -490,6 +559,15 @@ main {
 .route-end--start {
   background: var(--asphalt);
   border: 3px solid var(--lane);
+}
+
+.route-end--centre {
+  width: 1.1rem;
+  height: 1.1rem;
+  transform: translateY(50%);
+  background: var(--milestone);
+  border: 3px solid var(--asphalt);
+  box-shadow: 0 0 0 2px var(--milestone), 0 1px 6px rgba(0, 0, 0, 0.6);
 }
 
 .route-end--finish {

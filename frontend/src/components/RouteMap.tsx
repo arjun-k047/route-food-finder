@@ -2,13 +2,15 @@ import { useEffect, useRef, useState } from "react";
 import { formatDistance, formatDuration } from "../format";
 import { loadGoogleMaps } from "../mapsLoader";
 import { decodePolyline, type LatLng } from "../polyline";
-import type { Place, Route } from "../types";
+import type { Area, Place, Route } from "../types";
 
 interface Props {
   browserKey: string;
   /** Map ID from Cloud console; required by Advanced Markers. */
   mapId?: string;
   route: Route | null;
+  /** The circle searched in single-place mode. */
+  area?: Area | null;
   places: Place[];
   /** Injected in tests; defaults to the real script loader. */
   loader?: (key: string) => Promise<typeof google.maps>;
@@ -25,7 +27,7 @@ const INITIAL_VIEW = { center: { lat: 20.6, lng: 78.9 }, zoom: 5 };
 const DEMO_MAP_ID = "DEMO_MAP_ID";
 
 /** Start ring and destination dot, matching the From and To markers in the form. */
-function endContent(kind: "start" | "finish"): HTMLElement {
+function endContent(kind: "start" | "finish" | "centre"): HTMLElement {
   const dot = document.createElement("div");
   dot.className = `route-end route-end--${kind}`;
   return dot;
@@ -44,7 +46,14 @@ function pinContent(number: number): HTMLElement {
  * Places results to be shown on a Google map; the map draws its own logo
  * and data attributions.
  */
-export function RouteMap({ browserKey, mapId = "", route, places, loader = loadGoogleMaps }: Props) {
+export function RouteMap({
+  browserKey,
+  mapId = "",
+  route,
+  area = null,
+  places,
+  loader = loadGoogleMaps,
+}: Props) {
   const canvas = useRef<HTMLDivElement>(null);
   const overlays = useRef<(() => void)[]>([]);
   const [loaded, setLoaded] = useState<Loaded | null>(null);
@@ -75,20 +84,54 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
     if (!loaded) return;
     overlays.current.forEach((remove) => remove());
     overlays.current = [];
-    if (!route) return;
+    if (!route && !area) return;
 
     const { ns, map } = loaded;
-    const path = decodePolyline(route.encoded_polyline);
+    const path = route ? decodePolyline(route.encoded_polyline) : [];
     const bounds = new ns.LatLngBounds();
     path.forEach((point) => bounds.extend(point));
-    const line = new ns.Polyline({
-      path,
-      map,
-      strokeColor: "#F2B630",
-      strokeOpacity: 0.95,
-      strokeWeight: 5,
-    });
-    overlays.current.push(() => line.setMap(null));
+    if (route) {
+      const line = new ns.Polyline({
+        path,
+        map,
+        strokeColor: "#F2B630",
+        strokeOpacity: 0.95,
+        strokeWeight: 5,
+      });
+      overlays.current.push(() => line.setMap(null));
+    }
+
+    if (area) {
+      const center = { lat: area.center.latitude, lng: area.center.longitude };
+      const circle = new ns.Circle({
+        map,
+        center,
+        radius: area.radius_km * 1000,
+        strokeColor: "#F2B630",
+        strokeOpacity: 0.8,
+        strokeWeight: 2,
+        fillColor: "#F2B630",
+        fillOpacity: 0.06,
+        clickable: false,
+      });
+      overlays.current.push(() => circle.setMap(null));
+      const centre = new ns.marker.AdvancedMarkerElement({
+        map,
+        position: center,
+        title: "Search centre",
+        content: endContent("centre"),
+      });
+      overlays.current.push(() => {
+        centre.map = null;
+      });
+      // Fit the whole circle: its north, south, east and west edges.
+      const dLat = area.radius_km / 111.32;
+      const dLng = dLat / Math.max(Math.cos((center.lat * Math.PI) / 180), 0.01);
+      bounds.extend({ lat: center.lat + dLat, lng: center.lng });
+      bounds.extend({ lat: center.lat - dLat, lng: center.lng });
+      bounds.extend({ lat: center.lat, lng: center.lng + dLng });
+      bounds.extend({ lat: center.lat, lng: center.lng - dLng });
+    }
 
     if (path.length > 0) {
       const ends: [LatLng, "start" | "finish", string][] = [
@@ -124,13 +167,13 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
       });
     });
 
-    if (path.length > 0) map.fitBounds(bounds, { top: 72, right: 40, bottom: 40, left: 40 });
-  }, [loaded, route, places]);
+    if (path.length > 0 || area) map.fitBounds(bounds, { top: 72, right: 40, bottom: 40, left: 40 });
+  }, [loaded, route, area, places]);
 
   return (
     <section className="map" role="region" aria-label="Map">
       <div ref={canvas} className="map-canvas" />
-      {(!browserKey || failed || route) && (
+      {(!browserKey || failed || route || area) && (
         <div className="map-overlay">
           {!browserKey && <p>The map is not configured on this server.</p>}
           {failed && <p>The map could not be loaded.</p>}
@@ -143,6 +186,14 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
               <div>
                 <dt>Drive time</dt>
                 <dd>{formatDuration(route.duration_seconds)}</dd>
+              </div>
+            </dl>
+          )}
+          {!route && area && (
+            <dl className="route-summary">
+              <div>
+                <dt>Within</dt>
+                <dd>{area.radius_km} km</dd>
               </div>
             </dl>
           )}
