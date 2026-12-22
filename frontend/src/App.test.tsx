@@ -1,0 +1,89 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import App from "./App";
+
+afterEach(() => vi.unstubAllGlobals());
+
+const result = {
+  route: { encoded_polyline: "abc", distance_meters: 142000, duration_seconds: 9000 },
+  places: [
+    {
+      id: "place-001",
+      name: "Example Highway Kitchen",
+      rating: 4.6,
+      user_rating_count: 1200,
+      address: "12 Sample Road, Exampletown",
+      latitude: 12.9,
+      longitude: 77.6,
+      google_maps_uri: "https://maps.google.com/?cid=1",
+      open_now: true,
+      price_level: null,
+    },
+  ],
+  attribution: "Google Maps",
+};
+
+function mockFetch(status: number, body: unknown) {
+  const fn = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status }));
+  vi.stubGlobal("fetch", fn);
+  return fn;
+}
+
+async function search() {
+  const user = userEvent.setup();
+  await user.type(screen.getByLabelText("From"), "Exampletown");
+  await user.type(screen.getByLabelText("To"), "Sampleville");
+  await user.click(screen.getByRole("button", { name: "Find food" }));
+}
+
+describe("App", () => {
+  it("shows the heading, form and map area on load", () => {
+    render(<App />);
+    expect(screen.getByRole("heading", { level: 1, name: "Route Food Finder" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Map" })).toBeInTheDocument();
+  });
+
+  it("lists restaurants after a search", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    const list = await screen.findByRole("list", { name: "Restaurants" });
+    const item = within(list).getByRole("listitem");
+    expect(item).toHaveTextContent("Example Highway Kitchen");
+    expect(item).toHaveTextContent("4.6");
+    expect(item).toHaveTextContent("1,200 reviews");
+    const link = within(item).getByRole("link", { name: /open in google maps/i });
+    expect(link).toHaveAttribute("href", "https://maps.google.com/?cid=1");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  });
+
+  it("shows the route summary in the map area", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    const map = screen.getByRole("region", { name: "Map" });
+    expect(await within(map).findByText("142 km · 2 h 30 min")).toBeInTheDocument();
+  });
+
+  it("shows Google attribution with results", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    expect(await screen.findByText("Results from Google Maps")).toBeInTheDocument();
+  });
+
+  it("explains when nothing matched", async () => {
+    mockFetch(200, { ...result, places: [] });
+    render(<App />);
+    await search();
+    expect(await screen.findByText(/no restaurants matched/i)).toBeInTheDocument();
+  });
+
+  it("shows the server's error message", async () => {
+    mockFetch(429, { detail: "Too many searches. Please wait a moment." });
+    render(<App />);
+    await search();
+    expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches. Please wait a moment.");
+  });
+});
