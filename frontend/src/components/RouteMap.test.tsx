@@ -12,6 +12,8 @@ const route: Route = {
   duration_seconds: 9000,
 };
 
+const pins = (markers: any[]) => markers.filter((m) => m.content.classList.contains("milestone"));
+
 const place = (id: string, lat: number | null, lng: number | null): Place => ({
   id,
   name: `Example ${id}`,
@@ -23,6 +25,10 @@ const place = (id: string, lat: number | null, lng: number | null): Place => ({
   google_maps_uri: null,
   open_now: null,
   price_level: null,
+  score: null,
+  along_route_km: null,
+  distance_km: null,
+  reason: null,
 });
 
 function fakeMaps() {
@@ -109,20 +115,20 @@ describe("RouteMap", () => {
     loader.loadGoogleMaps.mockResolvedValue(ns);
     const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
-    await waitFor(() => expect(made.markers).toHaveLength(2));
-    expect(made.markers.map((m) => m.title)).toEqual(["Example a", "Example c"]);
-    expect(made.markers[0].position).toEqual({ lat: 10, lng: 76 });
-    expect(made.markers[0].map).toBe(made.maps[0]);
+    await waitFor(() => expect(pins(made.markers)).toHaveLength(2));
+    expect(pins(made.markers).map((m) => m.title)).toEqual(["Example a", "Example c"]);
+    expect(pins(made.markers)[0].position).toEqual({ lat: 10, lng: 76 });
+    expect(pins(made.markers)[0].map).toBe(made.maps[0]);
   });
 
   it("clears old overlays when new results arrive", async () => {
     const { ns, made } = fakeMaps();
     loader.loadGoogleMaps.mockResolvedValue(ns);
     const { rerender } = render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[place("a", 10, 76)]} />);
-    await waitFor(() => expect(made.markers).toHaveLength(1));
+    await waitFor(() => expect(pins(made.markers)).toHaveLength(1));
     rerender(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[place("b", 11, 77)]} />);
-    await waitFor(() => expect(made.markers).toHaveLength(2));
-    expect(made.markers[0].map).toBeNull();
+    await waitFor(() => expect(pins(made.markers)).toHaveLength(2));
+    expect(pins(made.markers)[0].map).toBeNull();
     expect(made.polylines[0].setMap).toHaveBeenCalledWith(null);
     expect(made.maps).toHaveLength(1);
   });
@@ -132,9 +138,8 @@ describe("RouteMap", () => {
     loader.loadGoogleMaps.mockResolvedValue(ns);
     const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
-    await waitFor(() => expect(made.markers).toHaveLength(2));
-    expect(made.markers.map((m) => m.content.textContent)).toEqual(["1", "3"]);
-    expect(made.markers[0].content).toHaveClass("milestone");
+    await waitFor(() => expect(pins(made.markers)).toHaveLength(2));
+    expect(pins(made.markers).map((m) => m.content.textContent)).toEqual(["1", "3"]);
   });
 
   it("creates the map with the configured map ID", async () => {
@@ -152,6 +157,20 @@ describe("RouteMap", () => {
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={null} places={[]} />);
     await waitFor(() => expect(made.maps).toHaveLength(1));
     expect(made.maps[0].opts.mapId).toBe("DEMO_MAP_ID");
+  });
+
+  it("marks the start and the end of the route", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[]} />);
+    await waitFor(() => expect(made.markers).toHaveLength(2));
+    const [start, end] = made.markers;
+    expect(start.content).toHaveClass("route-end", "route-end--start");
+    expect(start.position).toEqual({ lat: 38.5, lng: -120.2 });
+    expect(start.title).toBe("Start");
+    expect(end.content).toHaveClass("route-end", "route-end--finish");
+    expect(end.position).toEqual({ lat: 43.252, lng: -126.453 });
+    expect(end.title).toBe("Destination");
   });
 
   it("shows the route summary", () => {

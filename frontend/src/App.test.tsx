@@ -21,9 +21,21 @@ const result = {
       google_maps_uri: "https://maps.google.com/?cid=1",
       open_now: true,
       price_level: null,
+      score: 4.55,
+      along_route_km: 12.4,
+      distance_km: null,
+      reason: "4.6 from 1,200 reviews, 12 km into the drive",
     },
   ],
   attribution: "Google Maps",
+};
+
+const twoStops = {
+  ...result,
+  places: [
+    { ...result.places[0], id: "best", name: "Best Rated Far Along", score: 4.6, along_route_km: 30 },
+    { ...result.places[0], id: "near", name: "Good Near Start", score: 4.3, along_route_km: 2 },
+  ],
 };
 
 function mockFetch(status: number, body: unknown, browserKey = "") {
@@ -122,6 +134,32 @@ describe("App", () => {
     const item = within(await screen.findByRole("list", { name: "Restaurants" })).getByRole("listitem");
     expect(item).toHaveTextContent("Open now");
     expect(within(item).getByText("1")).toHaveClass("milestone");
+  });
+
+  it("numbers results from the start of the route by default", async () => {
+    mockFetch(200, twoStops);
+    render(<App />);
+    await search();
+    const items = within(await screen.findByRole("list", { name: "Restaurants" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Good Near Start");
+    expect(items[1]).toHaveTextContent("Best Rated Far Along");
+    expect(screen.getByRole("radio", { name: "Along the route" })).toBeChecked();
+  });
+
+  it("can order results by best rated instead", async () => {
+    mockFetch(200, twoStops);
+    render(<App />);
+    await search();
+    await userEvent.setup().click(await screen.findByRole("radio", { name: "Best rated" }));
+    const items = within(screen.getByRole("list", { name: "Restaurants" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Best Rated Far Along");
+  });
+
+  it("shows why each place is ranked where it is", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    expect(await screen.findByText("4.6 from 1,200 reviews, 12 km into the drive")).toBeInTheDocument();
   });
 
   it("fetches the runtime map config on load", async () => {
