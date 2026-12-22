@@ -26,6 +26,10 @@ export interface Place {
   google_maps_uri: string | null;
   open_now: boolean | null;
   price_level: string | null;
+  score: number | null;
+  along_route_km: number | null;
+  distance_km: number | null;
+  reason: string | null;
 }
 
 export interface SearchResponse {

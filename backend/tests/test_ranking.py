@@ -12,8 +12,9 @@ from app.ranking import (
 
 
 def place(rating, count, lat=0.0, lng=0.0):
-    return Place(id="p", name="Example", rating=rating, user_rating_count=count,
-                 latitude=lat, longitude=lng)
+    return Place(
+        id="p", name="Example", rating=rating, user_rating_count=count, latitude=lat, longitude=lng
+    )
 
 
 def test_few_reviews_do_not_beat_many_good_ones():
@@ -57,8 +58,13 @@ def test_along_route_handles_empty_path():
 
 @pytest.mark.parametrize(
     ("text", "expected"),
-    [("9.59,76.52", (9.59, 76.52)), (" -12.5 , 130.25 ", (-12.5, 130.25)),
-     ("Kottayam", None), ("95,76", None), ("9.5,200", None)],
+    [
+        ("9.59,76.52", (9.59, 76.52)),
+        (" -12.5 , 130.25 ", (-12.5, 130.25)),
+        ("Kottayam", None),
+        ("95,76", None),
+        ("9.5,200", None),
+    ],
 )
 def test_parse_lat_lng(text, expected):
     assert parse_lat_lng(text) == expected
@@ -75,4 +81,6 @@ def test_reason_flags_thin_review_counts():
 
 
 def test_reason_near_the_start():
-    assert reason(place(4.4, 300), along_km=0.3) == "4.4 from 300 reviews, at the start of the drive"
+    assert (
+        reason(place(4.4, 300), along_km=0.3) == "4.4 from 300 reviews, at the start of the drive"
+    )

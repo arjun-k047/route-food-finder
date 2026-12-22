@@ -41,3 +41,8 @@ class Place(BaseModel):
     google_maps_uri: str | None = None
     open_now: bool | None = None
     price_level: str | None = None
+    # Computed by this app, never cached:
+    score: float | None = None
+    along_route_km: float | None = None
+    distance_km: float | None = None
+    reason: str | None = None

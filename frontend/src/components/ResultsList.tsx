@@ -53,6 +53,7 @@ export function ResultsList({ places, attribution, minRating, openNow }: Props) 
                   </span>
                 )}
               </p>
+              {place.reason && <p className="reason">{place.reason}</p>}
               {place.address && <p className="address">{place.address}</p>}
               {place.google_maps_uri && (
                 <a href={place.google_maps_uri} target="_blank" rel="noopener noreferrer">

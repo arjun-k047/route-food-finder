@@ -15,6 +15,7 @@ from app.clients.google import GooglePlacesClient, GoogleRoutesClient
 from app.clients.models import Place
 from app.config import Settings
 from app.guards import CostGuard, RateLimiter
+from app.ranking import along_route_km, decode_polyline, reason, review_weighted
 from app.schemas import HealthResponse, PublicConfig, SearchRequest, SearchResponse
 from app.store import Clock, InMemoryStore, RedisStore, Store
 
@@ -38,10 +39,33 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def rank(places: list[Place], min_rating: float, limit: int) -> list[Place]:
-    rated = [p for p in places if p.rating is not None and p.rating >= min_rating]
-    rated.sort(key=lambda p: (p.rating or 0, p.user_rating_count or 0), reverse=True)
-    return rated[:limit]
+def rank_along_route(places: list[Place], encoded_polyline: str, min_rating: float, limit: int):
+    """Keep places at or above the rating, best review-weighted score first.
+
+    Each place also gets its distance from the origin along the route, so the
+    browser can list them in driving order.
+    """
+    path = decode_polyline(encoded_polyline)
+    kept: list[Place] = []
+    for p in places:
+        if p.rating is None or p.rating < min_rating:
+            continue
+        along = (
+            along_route_km(path, p.latitude, p.longitude)
+            if p.latitude is not None and p.longitude is not None
+            else None
+        )
+        kept.append(
+            p.model_copy(
+                update={
+                    "score": round(review_weighted(p.rating, p.user_rating_count), 4),
+                    "along_route_km": None if along is None else round(along, 2),
+                    "reason": reason(p, along_km=along),
+                }
+            )
+        )
+    kept.sort(key=lambda p: (p.score or 0, p.user_rating_count or 0), reverse=True)
+    return kept[:limit]
 
 
 def create_app(
@@ -137,7 +161,9 @@ def create_app(
             log.warning("places lookup failed: %s", type(exc).__name__)
             raise unavailable from None
 
-        ranked = rank(places, body.filters.min_rating, body.filters.max_results)
+        ranked = rank_along_route(
+            places, route.encoded_polyline, body.filters.min_rating, body.filters.max_results
+        )
         return SearchResponse(route=route, places=ranked)
 
     if static_dir.is_dir():

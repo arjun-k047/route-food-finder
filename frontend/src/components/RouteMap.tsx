@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { formatDistance, formatDuration } from "../format";
 import { loadGoogleMaps } from "../mapsLoader";
-import { decodePolyline } from "../polyline";
+import { decodePolyline, type LatLng } from "../polyline";
 import type { Place, Route } from "../types";
 
 interface Props {
@@ -23,6 +23,13 @@ const INITIAL_VIEW = { center: { lat: 20.6, lng: 78.9 }, zoom: 5 };
 
 /** Google's shared map ID for development. Set GOOGLE_MAPS_MAP_ID in production. */
 const DEMO_MAP_ID = "DEMO_MAP_ID";
+
+/** Start ring and destination dot, matching the From and To markers in the form. */
+function endContent(kind: "start" | "finish"): HTMLElement {
+  const dot = document.createElement("div");
+  dot.className = `route-end route-end--${kind}`;
+  return dot;
+}
 
 /** A highway milestone: the same marker as the number beside each list entry. */
 function pinContent(number: number): HTMLElement {
@@ -82,6 +89,24 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
       strokeWeight: 5,
     });
     overlays.current.push(() => line.setMap(null));
+
+    if (path.length > 0) {
+      const ends: [LatLng, "start" | "finish", string][] = [
+        [path[0], "start", "Start"],
+        [path[path.length - 1], "finish", "Destination"],
+      ];
+      for (const [position, kind, title] of ends) {
+        const end = new ns.marker.AdvancedMarkerElement({
+          map,
+          position,
+          title,
+          content: endContent(kind),
+        });
+        overlays.current.push(() => {
+          end.map = null;
+        });
+      }
+    }
 
     places.forEach((place, i) => {
       if (place.latitude == null || place.longitude == null) return;

@@ -386,6 +386,12 @@ main {
   color: var(--open);
 }
 
+.reason {
+  margin: 0.3rem 0 0;
+  font-size: var(--step--1);
+  color: var(--lane);
+}
+
 .address {
   margin: 0.35rem 0 0.4rem;
   font-size: var(--step--1);
@@ -432,6 +438,63 @@ main {
   box-shadow:
     inset 0 -3px 0 rgba(35, 38, 43, 0.18),
     0 2px 6px rgba(0, 0, 0, 0.45);
+}
+
+/* Result order switch */
+.order {
+  display: flex;
+  gap: 1.25rem;
+  margin: 1rem 0 0.25rem;
+  font-size: var(--step--1);
+}
+
+.order-option {
+  position: relative;
+  cursor: pointer;
+}
+
+.order-option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.order-option span {
+  color: var(--dust);
+  padding-bottom: 0.2rem;
+  border-bottom: 2px solid transparent;
+}
+
+.order-option input:checked + span {
+  color: var(--lane);
+  font-weight: 700;
+  border-bottom-color: var(--milestone);
+}
+
+.order-option input:focus-visible + span {
+  outline: 2px solid var(--milestone);
+  outline-offset: 3px;
+}
+
+/* Route ends on the map, matching the form */
+.route-end {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  transform: translateY(50%);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+
+.route-end--start {
+  background: var(--asphalt);
+  border: 3px solid var(--lane);
+}
+
+.route-end--finish {
+  background: var(--milestone);
+  border: 2px solid var(--asphalt);
 }
 
 /* Map */

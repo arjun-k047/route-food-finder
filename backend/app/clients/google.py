@@ -5,12 +5,12 @@ carries a field mask so only the fields we need are billed and returned.
 """
 
 import logging
-import re
 from typing import Any
 
 import httpx
 
 from app.clients.models import Place, Route, SearchFilters
+from app.ranking import parse_lat_lng
 
 log = logging.getLogger(__name__)
 
@@ -33,8 +33,6 @@ PLACES_FIELD_MASK = ",".join(
     )
 )
 
-_LAT_LNG = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
-
 
 class UpstreamError(Exception):
     """A Google service failed. The message never contains the API key."""
@@ -42,11 +40,9 @@ class UpstreamError(Exception):
 
 def waypoint(text: str) -> dict[str, Any]:
     """Build a Routes API waypoint from an address or a "lat,lng" pair."""
-    match = _LAT_LNG.match(text)
-    if match:
-        lat, lng = float(match.group(1)), float(match.group(2))
-        if -90 <= lat <= 90 and -180 <= lng <= 180:
-            return {"location": {"latLng": {"latitude": lat, "longitude": lng}}}
+    point = parse_lat_lng(text)
+    if point:
+        return {"location": {"latLng": {"latitude": point[0], "longitude": point[1]}}}
     return {"address": text}
 
 

@@ -3,13 +3,23 @@ import { ApiError, fetchConfig, searchRoute } from "./api";
 import { ResultsList } from "./components/ResultsList";
 import { RouteMap } from "./components/RouteMap";
 import { SearchForm } from "./components/SearchForm";
-import type { SearchRequest, SearchResponse } from "./types";
+import type { Place, SearchRequest, SearchResponse } from "./types";
+
+type Order = "route" | "best";
+
+function ordered(places: Place[], order: Order): Place[] {
+  if (order === "best") return places;
+  return [...places].sort(
+    (a, b) => (a.along_route_km ?? Infinity) - (b.along_route_km ?? Infinity),
+  );
+}
 
 export default function App() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [lastRequest, setLastRequest] = useState<SearchRequest | null>(null);
+  const [order, setOrder] = useState<Order>("route");
   const [browserKey, setBrowserKey] = useState("");
   const [mapId, setMapId] = useState("");
 
@@ -35,6 +45,8 @@ export default function App() {
       setBusy(false);
     }
   }
+
+  const places = result ? ordered(result.places, order) : [];
 
   return (
     <div className="app">
@@ -62,9 +74,29 @@ export default function App() {
                 {error}
               </p>
             )}
+            {!busy && result && places.length > 1 && (
+              <div className="order" role="radiogroup" aria-label="Order">
+                {(
+                  [
+                    ["route", "Along the route"],
+                    ["best", "Best rated"],
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="order-option">
+                    <input
+                      type="radio"
+                      name="order"
+                      checked={order === value}
+                      onChange={() => setOrder(value)}
+                    />
+                    <span>{label}</span>
+                  </label>
+                ))}
+              </div>
+            )}
             {!busy && result && lastRequest && (
               <ResultsList
-                places={result.places}
+                places={places}
                 attribution={result.attribution}
                 minRating={lastRequest.filters.min_rating}
                 openNow={lastRequest.filters.open_now}
@@ -76,7 +108,7 @@ export default function App() {
           browserKey={browserKey}
           mapId={mapId}
           route={result?.route ?? null}
-          places={result?.places ?? []}
+          places={places}
         />
       </main>
     </div>

@@ -144,10 +144,22 @@ def test_places_carry_position_score_and_reason(client, places_client):
 
     # Sample route runs (38.5,-120.2) -> (40.7,-120.95) -> (43.252,-126.453).
     places_client.places = [
-        Place(id="end", name="Near the end", rating=4.5, user_rating_count=500,
-              latitude=43.25, longitude=-126.45),
-        Place(id="start", name="Near the start", rating=4.5, user_rating_count=500,
-              latitude=38.5, longitude=-120.2),
+        Place(
+            id="end",
+            name="Near the end",
+            rating=4.5,
+            user_rating_count=500,
+            latitude=43.25,
+            longitude=-126.45,
+        ),
+        Place(
+            id="start",
+            name="Near the start",
+            rating=4.5,
+            user_rating_count=500,
+            latitude=38.5,
+            longitude=-120.2,
+        ),
     ]
     body = client.post("/api/search", json=VALID).json()
     by_id = {p["id"]: p for p in body["places"]}
@@ -161,8 +173,17 @@ def test_route_results_ranked_by_review_weighted_score(client, places_client):
     from app.clients.models import Place
 
     places_client.places = [
-        Place(id="thin", name="Thin", rating=5.0, user_rating_count=3, latitude=38.5, longitude=-120.2),
-        Place(id="solid", name="Solid", rating=4.6, user_rating_count=2000, latitude=40.7, longitude=-120.95),
+        Place(
+            id="thin", name="Thin", rating=5.0, user_rating_count=3, latitude=38.5, longitude=-120.2
+        ),
+        Place(
+            id="solid",
+            name="Solid",
+            rating=4.6,
+            user_rating_count=2000,
+            latitude=40.7,
+            longitude=-120.95,
+        ),
     ]
     body = client.post("/api/search", json=VALID).json()
     assert [p["id"] for p in body["places"]] == ["solid", "thin"]
