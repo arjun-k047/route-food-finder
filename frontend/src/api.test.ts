@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { ApiError, searchRoute } from "./api";
+import { ApiError, searchNearby, searchRoute } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -52,5 +52,27 @@ describe("searchRoute", () => {
     const error = await searchRoute(request).catch((e) => e);
     expect(error).toBeInstanceOf(ApiError);
     expect(error.status).toBe(0);
+  });
+});
+
+describe("searchNearby", () => {
+  const nearby = { location: "Example Market", radius_km: 5 as const, filters: { min_rating: 4, open_now: false } };
+
+  it("posts JSON to /api/nearby and returns the body", async () => {
+    const body = { center: { latitude: 1, longitude: 2 }, radius_km: 5, places: [], attribution: "Google Maps" };
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(searchNearby(nearby)).resolves.toEqual(body);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("/api/nearby");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body)).toEqual(nearby);
+  });
+
+  it("asks to check the place on validation errors", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("{}", { status: 422 })));
+    const error = await searchNearby(nearby).catch((e) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.message).toBe("Please check the place.");
   });
 });

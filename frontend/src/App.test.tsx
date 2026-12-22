@@ -38,6 +38,23 @@ const twoStops = {
   ],
 };
 
+const around = {
+  center: { latitude: 12.97, longitude: 77.59 },
+  radius_km: 5,
+  places: [
+    { ...result.places[0], id: "top", name: "Top Pick Nearby", score: 4.5, along_route_km: null, distance_km: 0.8, reason: "4.6 from 1,200 reviews, 0.8 km away" },
+    { ...result.places[0], id: "next", name: "Runner Up Nearby", score: 4.2, along_route_km: null, distance_km: 0.2, reason: "4.3 from 400 reviews, 0.2 km away" },
+  ],
+  attribution: "Google Maps",
+};
+
+async function searchAround(place = "Example Market") {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("radio", { name: "Around a place" }));
+  await user.type(screen.getByLabelText("Near"), place);
+  await user.click(screen.getByRole("button", { name: "Find food" }));
+}
+
 function mockFetch(status: number, body: unknown, browserKey = "") {
   const fn = vi.fn((url: string) =>
     Promise.resolve(
@@ -178,5 +195,58 @@ describe("App", () => {
     expect(await screen.findByText(/map is not configured/i)).toBeInTheDocument();
     await search();
     expect(await screen.findByText("Example Highway Kitchen")).toBeInTheDocument();
+  });
+
+  it("starts in route mode and can switch to a single place", async () => {
+    mockFetch(200, around);
+    render(<App />);
+    expect(screen.getByRole("radio", { name: "Along a route" })).toBeChecked();
+    expect(screen.queryByLabelText("Near")).not.toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("radio", { name: "Around a place" }));
+    expect(screen.getByLabelText("Near")).toBeInTheDocument();
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(screen.getByText(/enter a town, an address or your location/i)).toBeInTheDocument();
+  });
+
+  it("ranks restaurants around a place in the server's order", async () => {
+    const fetchMock = mockFetch(200, around);
+    render(<App />);
+    await searchAround();
+    const items = within(await screen.findByRole("list", { name: "Restaurants" })).getAllByRole("listitem");
+    expect(items[0]).toHaveTextContent("Top Pick Nearby");
+    expect(items[0]).toHaveTextContent("4.6 from 1,200 reviews, 0.8 km away");
+    expect(items[1]).toHaveTextContent("Runner Up Nearby");
+    expect(screen.queryByRole("radio", { name: "Along the route" })).not.toBeInTheDocument();
+    const call = fetchMock.mock.calls.find(([url]) => url === "/api/nearby");
+    expect(JSON.parse((call as any)[1].body)).toEqual({
+      location: "Example Market",
+      radius_km: 5,
+      filters: { min_rating: 4, open_now: false },
+    });
+  });
+
+  it("shows the search area in the map", async () => {
+    mockFetch(200, around);
+    render(<App />);
+    await searchAround();
+    const map = screen.getByRole("region", { name: "Map" });
+    expect(await within(map).findByText("Within")).toBeInTheDocument();
+    expect(within(map).getByText("5 km")).toBeInTheDocument();
+  });
+
+  it("explains when nothing matched around a place", async () => {
+    mockFetch(200, { ...around, places: [] });
+    render(<App />);
+    await searchAround();
+    expect(await screen.findByText("No restaurants rated 4.0 or higher within 5 km.")).toBeInTheDocument();
+  });
+
+  it("clears route results when switching mode", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    await screen.findByRole("list", { name: "Restaurants" });
+    await userEvent.setup().click(screen.getByRole("radio", { name: "Around a place" }));
+    expect(screen.queryByRole("list", { name: "Restaurants" })).not.toBeInTheDocument();
   });
 });

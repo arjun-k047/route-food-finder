@@ -32,7 +32,7 @@ const place = (id: string, lat: number | null, lng: number | null): Place => ({
 });
 
 function fakeMaps() {
-  const made = { maps: [] as any[], polylines: [] as any[], markers: [] as any[] };
+  const made = { maps: [] as any[], polylines: [] as any[], markers: [] as any[], circles: [] as any[] };
   class FakeMap {
     fitBounds = vi.fn();
     constructor(public el: HTMLElement, public opts: unknown) {
@@ -47,6 +47,12 @@ function fakeMaps() {
     constructor(opts: any) {
       super(opts);
       made.polylines.push(this);
+    }
+  }
+  class FakeCircle extends FakeOverlay {
+    constructor(opts: any) {
+      super(opts);
+      made.circles.push(this);
     }
   }
   class FakeAdvancedMarker {
@@ -72,6 +78,7 @@ function fakeMaps() {
   const ns = {
     Map: FakeMap,
     Polyline: FakePolyline,
+    Circle: FakeCircle,
     LatLngBounds: FakeBounds,
     marker: { AdvancedMarkerElement: FakeAdvancedMarker },
   };
@@ -186,5 +193,29 @@ describe("RouteMap", () => {
     const failing = () => Promise.reject(new Error("Google Maps failed to load"));
     render(<RouteMap loader={failing} browserKey="k" route={null} places={[]} />);
     expect(await screen.findByText("The map could not be loaded.")).toBeInTheDocument();
+  });
+
+  it("draws the search area around a single place", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    const area = { center: { latitude: 12.97, longitude: 77.59 }, radius_km: 5 };
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={null} area={area} places={[place("a", 12.98, 77.6)]} />);
+    await waitFor(() => expect(made.circles).toHaveLength(1));
+    expect(made.circles[0].opts.center).toEqual({ lat: 12.97, lng: 77.59 });
+    expect(made.circles[0].opts.radius).toBe(5000);
+    const centre = made.markers.find((m) => m.content.classList.contains("route-end--centre"));
+    expect(centre.position).toEqual({ lat: 12.97, lng: 77.59 });
+    expect(centre.title).toBe("Search centre");
+    expect(pins(made.markers).map((m) => m.content.textContent)).toEqual(["1"]);
+    expect(made.polylines).toHaveLength(0);
+    expect(made.maps[0].fitBounds).toHaveBeenCalled();
+  });
+
+  it("shows the search radius", () => {
+    const area = { center: { latitude: 12.97, longitude: 77.59 }, radius_km: 10 };
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="" route={null} area={area} places={[]} />);
+    const map = within(screen.getByRole("region", { name: "Map" }));
+    expect(map.getByText("Within")).toBeInTheDocument();
+    expect(map.getByText("10 km")).toBeInTheDocument();
   });
 });
