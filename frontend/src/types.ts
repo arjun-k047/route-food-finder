@@ -36,4 +36,5 @@ export interface SearchResponse {
 
 export interface PublicConfig {
   maps_browser_key: string;
+  maps_map_id: string;
 }

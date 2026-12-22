@@ -10,10 +10,14 @@ export default function App() {
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [browserKey, setBrowserKey] = useState("");
+  const [mapId, setMapId] = useState("");
 
   useEffect(() => {
     fetchConfig()
-      .then((config) => setBrowserKey(config.maps_browser_key))
+      .then((config) => {
+        setBrowserKey(config.maps_browser_key);
+        setMapId(config.maps_map_id);
+      })
       .catch(() => setBrowserKey(""));
   }, []);
 
@@ -46,7 +50,7 @@ export default function App() {
           )}
           {result && <ResultsList places={result.places} attribution={result.attribution} />}
         </aside>
-        <RouteMap browserKey={browserKey} route={result?.route ?? null} places={result?.places ?? []} />
+        <RouteMap browserKey={browserKey} mapId={mapId} route={result?.route ?? null} places={result?.places ?? []} />
       </main>
     </div>
   );

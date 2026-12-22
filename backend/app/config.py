@@ -11,6 +11,7 @@ class Settings(BaseSettings):
 
     google_maps_api_key: str = Field(default="", repr=False)
     google_maps_browser_key: str = Field(default="", repr=False)
+    google_maps_map_id: str = ""
     redis_url: str = Field(default="", repr=False)
     rate_limit_per_minute: int = Field(default=10, ge=1)
     daily_google_call_budget: int = Field(default=200, ge=0)

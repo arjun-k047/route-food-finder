@@ -96,7 +96,10 @@ def create_app(
     async def public_config(response: Response) -> PublicConfig:
         # The browser key is public by design and restricted by HTTP referrer.
         response.headers["Cache-Control"] = "no-store"
-        return PublicConfig(maps_browser_key=settings.google_maps_browser_key)
+        return PublicConfig(
+            maps_browser_key=settings.google_maps_browser_key,
+            maps_map_id=settings.google_maps_map_id,
+        )
 
     @app.post("/api/search", response_model=SearchResponse)
     async def search(body: SearchRequest, request: Request) -> SearchResponse:
