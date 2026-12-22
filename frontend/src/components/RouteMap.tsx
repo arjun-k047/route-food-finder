@@ -73,7 +73,7 @@ export function RouteMap({ browserKey, route, places, loader = loadGoogleMaps }:
         );
       });
 
-    if (path.length > 0) map.fitBounds(bounds);
+    if (path.length > 0) map.fitBounds(bounds, { top: 72, right: 40, bottom: 40, left: 40 });
   }, [loaded, route, places]);
 
   return (
