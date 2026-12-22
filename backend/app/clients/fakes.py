@@ -12,6 +12,14 @@ class PlacesCall:
 
 
 @dataclass
+class NearbyCall:
+    latitude: float
+    longitude: float
+    radius_meters: int
+    filters: SearchFilters
+
+
+@dataclass
 class FakeRoutesClient:
     route: Route | None = None
     error: Exception | None = None
@@ -29,6 +37,10 @@ class FakePlacesClient:
     places: list[Place] = field(default_factory=list)
     error: Exception | None = None
     calls: list[PlacesCall] = field(default_factory=list)
+    located: tuple[float, float] | None = None
+    nearby: list[Place] = field(default_factory=list)
+    locate_calls: list[str] = field(default_factory=list)
+    nearby_calls: list[NearbyCall] = field(default_factory=list)
 
     async def search_along_route(
         self, encoded_polyline: str, filters: SearchFilters
@@ -37,3 +49,17 @@ class FakePlacesClient:
         if self.error:
             raise self.error
         return list(self.places)
+
+    async def locate(self, text: str) -> tuple[float, float] | None:
+        self.locate_calls.append(text)
+        if self.error:
+            raise self.error
+        return self.located
+
+    async def search_nearby(
+        self, latitude: float, longitude: float, radius_meters: int, filters: SearchFilters
+    ) -> list[Place]:
+        self.nearby_calls.append(NearbyCall(latitude, longitude, radius_meters, filters))
+        if self.error:
+            raise self.error
+        return list(self.nearby)

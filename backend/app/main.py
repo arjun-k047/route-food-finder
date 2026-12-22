@@ -15,8 +15,24 @@ from app.clients.google import GooglePlacesClient, GoogleRoutesClient
 from app.clients.models import Place
 from app.config import Settings
 from app.guards import CostGuard, RateLimiter
-from app.ranking import along_route_km, decode_polyline, reason, review_weighted
-from app.schemas import HealthResponse, PublicConfig, SearchRequest, SearchResponse
+from app.ranking import (
+    along_route_km,
+    decode_polyline,
+    haversine_km,
+    nearby_score,
+    parse_lat_lng,
+    reason,
+    review_weighted,
+)
+from app.schemas import (
+    Center,
+    HealthResponse,
+    NearbyRequest,
+    NearbyResponse,
+    PublicConfig,
+    SearchRequest,
+    SearchResponse,
+)
 from app.store import Clock, InMemoryStore, RedisStore, Store
 
 log = logging.getLogger(__name__)
@@ -65,6 +81,36 @@ def rank_along_route(places: list[Place], encoded_polyline: str, min_rating: flo
             )
         )
     kept.sort(key=lambda p: (p.score or 0, p.user_rating_count or 0), reverse=True)
+    return kept[:limit]
+
+
+def rank_nearby(
+    places: list[Place],
+    center: tuple[float, float],
+    radius_km: float,
+    min_rating: float,
+    limit: int,
+) -> list[Place]:
+    """Keep rated places inside the radius; review-weighted score less a small distance cost."""
+    kept: list[Place] = []
+    for p in places:
+        if p.rating is None or p.rating < min_rating:
+            continue
+        if p.latitude is None or p.longitude is None:
+            continue
+        distance = haversine_km(center[0], center[1], p.latitude, p.longitude)
+        if distance > radius_km:
+            continue
+        kept.append(
+            p.model_copy(
+                update={
+                    "score": round(nearby_score(p.rating, p.user_rating_count, distance), 4),
+                    "distance_km": round(distance, 2),
+                    "reason": reason(p, distance_km=distance),
+                }
+            )
+        )
+    kept.sort(key=lambda p: (p.score or 0, -(p.distance_km or 0)), reverse=True)
     return kept[:limit]
 
 
@@ -125,11 +171,10 @@ def create_app(
             maps_map_id=settings.google_maps_map_id,
         )
 
-    @app.post("/api/search", response_model=SearchResponse)
-    async def search(body: SearchRequest, request: Request) -> SearchResponse:
+    async def admit(request: Request) -> None:
+        """Checks shared by every search: configured, and within the client's rate."""
         if not settings.google_maps_api_key:
             raise HTTPException(503, "Search is not configured on this server.")
-
         allowed, retry_after = await limiter.hit(client_ip(request))
         if not allowed:
             raise HTTPException(
@@ -138,33 +183,56 @@ def create_app(
                 headers={"Retry-After": str(retry_after)},
             )
 
-        capacity_reached = HTTPException(
-            503, "Daily search capacity reached. Please try again tomorrow."
-        )
-        unavailable = HTTPException(502, "The maps service is unavailable. Please try again.")
-
+    async def google_call(what: str, make_call):
+        """Reserve one call from the daily budget, then make it."""
         if not await cost_guard.reserve():
-            raise capacity_reached
+            raise HTTPException(503, "Daily search capacity reached. Please try again tomorrow.")
         try:
-            route = await routes_client.compute_route(body.origin, body.destination)
+            return await make_call()
         except Exception as exc:
-            log.warning("routes lookup failed: %s", type(exc).__name__)
-            raise unavailable from None
+            log.warning("%s lookup failed: %s", what, type(exc).__name__)
+            raise HTTPException(502, "The maps service is unavailable. Please try again.") from None
+
+    @app.post("/api/search", response_model=SearchResponse)
+    async def search(body: SearchRequest, request: Request) -> SearchResponse:
+        await admit(request)
+        route = await google_call(
+            "routes", lambda: routes_client.compute_route(body.origin, body.destination)
+        )
         if route is None:
             raise HTTPException(404, "No driving route found between those places.")
-
-        if not await cost_guard.reserve():
-            raise capacity_reached
-        try:
-            places = await places_client.search_along_route(route.encoded_polyline, body.filters)
-        except Exception as exc:
-            log.warning("places lookup failed: %s", type(exc).__name__)
-            raise unavailable from None
+        places = await google_call(
+            "places",
+            lambda: places_client.search_along_route(route.encoded_polyline, body.filters),
+        )
 
         ranked = rank_along_route(
             places, route.encoded_polyline, body.filters.min_rating, body.filters.max_results
         )
         return SearchResponse(route=route, places=ranked)
+
+    @app.post("/api/nearby", response_model=NearbyResponse)
+    async def nearby(body: NearbyRequest, request: Request) -> NearbyResponse:
+        await admit(request)
+        center = parse_lat_lng(body.location)
+        if center is None:
+            center = await google_call("locate", lambda: places_client.locate(body.location))
+            if center is None:
+                raise HTTPException(404, "Could not find that place.")
+        places = await google_call(
+            "places",
+            lambda: places_client.search_nearby(
+                center[0], center[1], body.radius_km * 1000, body.filters
+            ),
+        )
+        ranked = rank_nearby(
+            places, center, body.radius_km, body.filters.min_rating, body.filters.max_results
+        )
+        return NearbyResponse(
+            center=Center(latitude=center[0], longitude=center[1]),
+            radius_km=body.radius_km,
+            places=ranked,
+        )
 
     if static_dir.is_dir():
         app.mount("/", StaticFiles(directory=static_dir, html=True), name="frontend")

@@ -32,6 +32,8 @@ PLACES_FIELD_MASK = ",".join(
         "priceLevel",
     )
 )
+# Locating a named place needs only its coordinates (Essentials tier).
+LOCATE_FIELD_MASK = "places.location"
 
 
 class UpstreamError(Exception):
@@ -91,10 +93,30 @@ class GooglePlacesClient:
     async def search_along_route(
         self, encoded_polyline: str, filters: SearchFilters
     ) -> list[Place]:
+        area = {"searchAlongRouteParameters": {"polyline": {"encodedPolyline": encoded_polyline}}}
+        return await self._search(area, filters)
+
+    async def search_nearby(
+        self, latitude: float, longitude: float, radius_meters: int, filters: SearchFilters
+    ) -> list[Place]:
+        center = {"latitude": latitude, "longitude": longitude}
+        area = {"locationBias": {"circle": {"center": center, "radius": float(radius_meters)}}}
+        return await self._search(area, filters)
+
+    async def locate(self, text: str) -> tuple[float, float] | None:
+        body = {"textQuery": text, "pageSize": 1}
+        data = await _post(self._http, PLACES_URL, self._key, LOCATE_FIELD_MASK, body)
+        for item in data.get("places") or []:
+            location = item.get("location") or {}
+            if "latitude" in location and "longitude" in location:
+                return float(location["latitude"]), float(location["longitude"])
+        return None
+
+    async def _search(self, area: dict[str, Any], filters: SearchFilters) -> list[Place]:
         body: dict[str, Any] = {
             "textQuery": filters.query,
             "includedType": "restaurant",
-            "searchAlongRouteParameters": {"polyline": {"encodedPolyline": encoded_polyline}},
+            **area,
             "minRating": filters.min_rating,
             "openNow": filters.open_now,
             "pageSize": filters.max_results,

@@ -1,5 +1,7 @@
 """Request and response bodies for the HTTP API."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.clients.models import Place, Route, SearchFilters
@@ -21,6 +23,26 @@ class SearchRequest(BaseModel):
 
 class SearchResponse(BaseModel):
     route: Route
+    places: list[Place]
+    attribution: str = "Google Maps"
+
+
+class NearbyRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    location: str = Field(min_length=1, max_length=200)
+    radius_km: Literal[2, 5, 10] = 5
+    filters: SearchFilters = Field(default_factory=SearchFilters)
+
+
+class Center(BaseModel):
+    latitude: float
+    longitude: float
+
+
+class NearbyResponse(BaseModel):
+    center: Center
+    radius_km: int
     places: list[Place]
     attribution: str = "Google Maps"
 

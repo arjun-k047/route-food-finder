@@ -15,6 +15,9 @@ PRIOR_RATING = 3.8
 PRIOR_WEIGHT = 40
 # Below this many reviews the reason text says so.
 THIN_REVIEWS = 30
+# Around a single place, each km away costs this much review-weighted score:
+# enough to break near ties, too little to bury a clearly better place.
+DISTANCE_PENALTY_PER_KM = 0.04
 
 _LAT_LNG = re.compile(r"^\s*(-?\d{1,2}(?:\.\d+)?)\s*,\s*(-?\d{1,3}(?:\.\d+)?)\s*$")
 
@@ -32,6 +35,10 @@ def parse_lat_lng(text: str) -> tuple[float, float] | None:
 def review_weighted(rating: float, count: int | None) -> float:
     votes = max(count or 0, 0)
     return (votes * rating + PRIOR_WEIGHT * PRIOR_RATING) / (votes + PRIOR_WEIGHT)
+
+
+def nearby_score(rating: float, count: int | None, distance_km: float) -> float:
+    return review_weighted(rating, count) - DISTANCE_PENALTY_PER_KM * distance_km
 
 
 def haversine_km(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
@@ -98,5 +105,5 @@ def reason(place: Place, along_km: float | None = None, distance_km: float | Non
         else:
             text += f", {along_km:.0f} km into the drive"
     if distance_km is not None:
-        text += f", {distance_km:.1f} km away"
+        text += ", right here" if distance_km < 0.1 else f", {distance_km:.1f} km away"
     return text

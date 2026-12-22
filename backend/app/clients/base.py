@@ -17,3 +17,13 @@ class PlacesClient(Protocol):
     ) -> list[Place]:
         """Return places matching the filters along the given route."""
         ...
+
+    async def locate(self, text: str) -> tuple[float, float] | None:
+        """Return the coordinates of the best match for a place name, or None."""
+        ...
+
+    async def search_nearby(
+        self, latitude: float, longitude: float, radius_meters: int, filters: SearchFilters
+    ) -> list[Place]:
+        """Return places matching the filters around a point."""
+        ...
