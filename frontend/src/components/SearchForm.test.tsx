@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { SearchForm } from "./SearchForm";
@@ -10,7 +10,32 @@ async function fill(from: string, to: string) {
   return user;
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
+function stubGeolocation(coords: { latitude: number; longitude: number } | null) {
+  const getCurrentPosition = vi.fn((ok: PositionCallback, fail: PositionErrorCallback) =>
+    coords ? ok({ coords } as GeolocationPosition) : fail({ code: 1 } as GeolocationPositionError),
+  );
+  vi.stubGlobal("navigator", { ...navigator, geolocation: { getCurrentPosition } });
+  return getCurrentPosition;
+}
+
 describe("SearchForm", () => {
+  it("fills From with the current location only when asked", async () => {
+    const getCurrentPosition = stubGeolocation({ latitude: 9.931233, longitude: 76.267304 });
+    render(<SearchForm onSearch={vi.fn()} busy={false} />);
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use my location" }));
+    expect(screen.getByLabelText("From")).toHaveValue("9.93123,76.26730");
+  });
+
+  it("explains when the location is not available", async () => {
+    stubGeolocation(null);
+    render(<SearchForm onSearch={vi.fn()} busy={false} />);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Use my location" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Location is not available. Type a place instead.");
+  });
+
   it("renders origin, destination and filter controls", () => {
     render(<SearchForm onSearch={vi.fn()} busy={false} />);
     expect(screen.getByLabelText("From")).toBeInTheDocument();
