@@ -1,3 +1,5 @@
+import asyncio
+
 VALID = {"origin": "Exampletown", "destination": "Sampleville"}
 
 
@@ -45,7 +47,7 @@ def test_invalid_requests_do_not_spend_budget(client, store, clock):
     from app.guards import CostGuard
 
     client.post("/api/search", json={"origin": ""})
-    assert CostGuard(store, budget=20, clock=clock).used() == 0
+    assert asyncio.run(CostGuard(store, budget=20, clock=clock).used()) == 0
 
 
 def test_daily_cost_guard_blocks_when_budget_spent(settings, client, routes_client):
@@ -72,4 +74,4 @@ def test_route_not_found_still_counts_one_call(client, routes_client, store, clo
 
     routes_client.route = None
     client.post("/api/search", json=VALID)
-    assert CostGuard(store, budget=20, clock=clock).used() == 1
+    assert asyncio.run(CostGuard(store, budget=20, clock=clock).used()) == 1

@@ -14,8 +14,13 @@ def test_settings_read_from_env(monkeypatch):
 
 
 def test_defaults_are_safe(monkeypatch):
-    for name in ("GOOGLE_MAPS_API_KEY", "REDIS_URL", "RATE_LIMIT_PER_MINUTE",
-                 "DAILY_GOOGLE_CALL_BUDGET", "CORS_ORIGINS"):
+    for name in (
+        "GOOGLE_MAPS_API_KEY",
+        "REDIS_URL",
+        "RATE_LIMIT_PER_MINUTE",
+        "DAILY_GOOGLE_CALL_BUDGET",
+        "CORS_ORIGINS",
+    ):
         monkeypatch.delenv(name, raising=False)
     settings = Settings(_env_file=None)
     assert settings.google_maps_api_key == ""
