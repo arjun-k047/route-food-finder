@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 import httpx
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -15,7 +15,7 @@ from app.clients.google import GooglePlacesClient, GoogleRoutesClient
 from app.clients.models import Place
 from app.config import Settings
 from app.guards import CostGuard, RateLimiter
-from app.schemas import HealthResponse, SearchRequest, SearchResponse
+from app.schemas import HealthResponse, PublicConfig, SearchRequest, SearchResponse
 from app.store import Clock, InMemoryStore, RedisStore, Store
 
 log = logging.getLogger(__name__)
@@ -91,6 +91,12 @@ def create_app(
     @app.get("/api/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         return HealthResponse(status="ok")
+
+    @app.get("/api/config", response_model=PublicConfig)
+    async def public_config(response: Response) -> PublicConfig:
+        # The browser key is public by design and restricted by HTTP referrer.
+        response.headers["Cache-Control"] = "no-store"
+        return PublicConfig(maps_browser_key=settings.google_maps_browser_key)
 
     @app.post("/api/search", response_model=SearchResponse)
     async def search(body: SearchRequest, request: Request) -> SearchResponse:

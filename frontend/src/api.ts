@@ -1,4 +1,4 @@
-import type { SearchRequest, SearchResponse } from "./types";
+import type { PublicConfig, SearchRequest, SearchResponse } from "./types";
 
 const GENERIC = "Something went wrong. Please try again.";
 
@@ -36,4 +36,10 @@ export async function searchRoute(request: SearchRequest): Promise<SearchRespons
   }
   if (!response.ok) throw new ApiError(response.status, await errorMessage(response));
   return (await response.json()) as SearchResponse;
+}
+
+export async function fetchConfig(): Promise<PublicConfig> {
+  const response = await fetch("/api/config");
+  if (!response.ok) throw new ApiError(response.status, GENERIC);
+  return (await response.json()) as PublicConfig;
 }

@@ -12,9 +12,11 @@ export function ResultsList({ places, attribution }: Props) {
   return (
     <section className="results">
       <ul aria-label="Restaurants">
-        {places.map((place) => (
+        {places.map((place, i) => (
           <li key={place.id}>
-            <h3>{place.name}</h3>
+            <h3>
+              <span className="pin" aria-hidden="true">{i + 1}</span> {place.name}
+            </h3>
             <p className="rating">
               {place.rating?.toFixed(1)} ★
               {place.user_rating_count != null && (

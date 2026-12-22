@@ -33,3 +33,7 @@ export interface SearchResponse {
   places: Place[];
   attribution: string;
 }
+
+export interface PublicConfig {
+  maps_browser_key: string;
+}

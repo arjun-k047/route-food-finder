@@ -27,3 +27,9 @@ class SearchResponse(BaseModel):
 
 class HealthResponse(BaseModel):
     status: str
+
+
+class PublicConfig(BaseModel):
+    """Settings the browser needs at runtime. Never add the server key here."""
+
+    maps_browser_key: str

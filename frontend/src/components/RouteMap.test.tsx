@@ -3,8 +3,8 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { RouteMap } from "./RouteMap";
 import type { Place, Route } from "../types";
 
-const loader = vi.hoisted(() => ({ loadGoogleMaps: vi.fn() }));
-vi.mock("../mapsLoader", () => loader);
+// Passed as a prop so each test controls loading.
+const loader = { loadGoogleMaps: vi.fn() };
 
 const route: Route = {
   encoded_polyline: "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
@@ -64,7 +64,7 @@ beforeEach(() => loader.loadGoogleMaps.mockReset());
 
 describe("RouteMap", () => {
   it("shows a notice and loads nothing without a browser key", () => {
-    render(<RouteMap browserKey="" route={null} places={[]} />);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="" route={null} places={[]} />);
     const region = screen.getByRole("region", { name: "Map" });
     expect(region).toHaveTextContent(/map is not configured/i);
     expect(loader.loadGoogleMaps).not.toHaveBeenCalled();
@@ -73,7 +73,7 @@ describe("RouteMap", () => {
   it("loads Google Maps with the key and creates a map", async () => {
     const { ns, made } = fakeMaps();
     loader.loadGoogleMaps.mockResolvedValue(ns);
-    render(<RouteMap browserKey="browser-key" route={null} places={[]} />);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="browser-key" route={null} places={[]} />);
     await waitFor(() => expect(made.maps).toHaveLength(1));
     expect(loader.loadGoogleMaps).toHaveBeenCalledWith("browser-key");
   });
@@ -81,7 +81,7 @@ describe("RouteMap", () => {
   it("draws the decoded route and fits the map to it", async () => {
     const { ns, made } = fakeMaps();
     loader.loadGoogleMaps.mockResolvedValue(ns);
-    render(<RouteMap browserKey="k" route={route} places={[]} />);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[]} />);
     await waitFor(() => expect(made.polylines).toHaveLength(1));
     expect(made.polylines[0].opts.path).toEqual([
       { lat: 38.5, lng: -120.2 },
@@ -96,7 +96,7 @@ describe("RouteMap", () => {
     const { ns, made } = fakeMaps();
     loader.loadGoogleMaps.mockResolvedValue(ns);
     const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
-    render(<RouteMap browserKey="k" route={route} places={places} />);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
     await waitFor(() => expect(made.markers).toHaveLength(2));
     expect(made.markers.map((m) => m.opts.title)).toEqual(["Example a", "Example c"]);
     expect(made.markers[0].opts.position).toEqual({ lat: 10, lng: 76 });
@@ -105,9 +105,9 @@ describe("RouteMap", () => {
   it("clears old overlays when new results arrive", async () => {
     const { ns, made } = fakeMaps();
     loader.loadGoogleMaps.mockResolvedValue(ns);
-    const { rerender } = render(<RouteMap browserKey="k" route={route} places={[place("a", 10, 76)]} />);
+    const { rerender } = render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[place("a", 10, 76)]} />);
     await waitFor(() => expect(made.markers).toHaveLength(1));
-    rerender(<RouteMap browserKey="k" route={route} places={[place("b", 11, 77)]} />);
+    rerender(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[place("b", 11, 77)]} />);
     await waitFor(() => expect(made.markers).toHaveLength(2));
     expect(made.markers[0].setMap).toHaveBeenCalledWith(null);
     expect(made.polylines[0].setMap).toHaveBeenCalledWith(null);
@@ -115,13 +115,15 @@ describe("RouteMap", () => {
   });
 
   it("shows the route summary", () => {
-    render(<RouteMap browserKey="" route={route} places={[]} />);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="" route={route} places={[]} />);
     expect(within(screen.getByRole("region", { name: "Map" })).getByText("142 km · 2 h 30 min")).toBeInTheDocument();
   });
 
   it("shows an error when Google Maps fails to load", async () => {
-    loader.loadGoogleMaps.mockRejectedValue(new Error("Google Maps failed to load"));
-    render(<RouteMap browserKey="k" route={null} places={[]} />);
+    // A plain function, not vi.fn: Vitest 5 fails a test when a vi.fn returns a
+    // rejected promise that the test itself does not await, even if handled.
+    const failing = () => Promise.reject(new Error("Google Maps failed to load"));
+    render(<RouteMap loader={failing} browserKey="k" route={null} places={[]} />);
     expect(await screen.findByText("The map could not be loaded.")).toBeInTheDocument();
   });
 });

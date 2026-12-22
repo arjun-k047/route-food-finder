@@ -1,7 +1,7 @@
-import { useState } from "react";
-import { ApiError, searchRoute } from "./api";
-import { MapPlaceholder } from "./components/MapPlaceholder";
+import { useEffect, useState } from "react";
+import { ApiError, fetchConfig, searchRoute } from "./api";
 import { ResultsList } from "./components/ResultsList";
+import { RouteMap } from "./components/RouteMap";
 import { SearchForm } from "./components/SearchForm";
 import type { SearchRequest, SearchResponse } from "./types";
 
@@ -9,6 +9,13 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [browserKey, setBrowserKey] = useState("");
+
+  useEffect(() => {
+    fetchConfig()
+      .then((config) => setBrowserKey(config.maps_browser_key))
+      .catch(() => setBrowserKey(""));
+  }, []);
 
   async function handleSearch(request: SearchRequest) {
     setBusy(true);
@@ -39,7 +46,7 @@ export default function App() {
           )}
           {result && <ResultsList places={result.places} attribution={result.attribution} />}
         </aside>
-        <MapPlaceholder route={result?.route ?? null} />
+        <RouteMap browserKey={browserKey} route={result?.route ?? null} places={result?.places ?? []} />
       </main>
     </div>
   );
