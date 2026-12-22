@@ -84,3 +84,18 @@ def test_reason_near_the_start():
     assert (
         reason(place(4.4, 300), along_km=0.3) == "4.4 from 300 reviews, at the start of the drive"
     )
+
+
+def test_nearby_score_trades_a_little_rating_for_distance():
+    from app.ranking import DISTANCE_PENALTY_PER_KM, nearby_score
+
+    assert DISTANCE_PENALTY_PER_KM == pytest.approx(0.04)
+    near = nearby_score(4.5, 500, 0.5)
+    far = nearby_score(4.6, 500, 4.0)
+    assert near > far
+    assert nearby_score(4.5, 500, 0.0) == pytest.approx(review_weighted(4.5, 500))
+
+
+def test_reason_for_nearby_place():
+    assert reason(place(4.4, 210), distance_km=1.23) == "4.4 from 210 reviews, 1.2 km away"
+    assert reason(place(4.4, 210), distance_km=0.04) == "4.4 from 210 reviews, right here"

@@ -157,3 +157,50 @@ async def test_places_network_error_raises_upstream_error():
     async with transport(handler) as http:
         with pytest.raises(UpstreamError):
             await GooglePlacesClient(KEY, http).search_along_route("abc", SearchFilters())
+
+
+async def test_locate_asks_for_one_location_only():
+    seen = {}
+
+    def handler(request):
+        seen["headers"] = request.headers
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(
+            200, json={"places": [{"location": {"latitude": 12.97, "longitude": 77.59}}]}
+        )
+
+    async with transport(handler) as http:
+        point = await GooglePlacesClient(KEY, http).locate("Example Market")
+    assert point == (12.97, 77.59)
+    assert seen["headers"]["x-goog-fieldmask"] == "places.location"
+    assert seen["body"] == {"textQuery": "Example Market", "pageSize": 1}
+
+
+async def test_locate_returns_none_when_nothing_matches():
+    async with transport(lambda request: httpx.Response(200, json={})) as http:
+        assert await GooglePlacesClient(KEY, http).locate("Nowhere") is None
+
+
+async def test_search_nearby_biases_to_a_circle():
+    seen = {}
+
+    def handler(request):
+        seen["url"] = str(request.url)
+        seen["body"] = json.loads(request.content)
+        return httpx.Response(200, json={"places": [{"id": "p1", "displayName": {"text": "A"}}]})
+
+    filters = SearchFilters(min_rating=4.5, open_now=True, max_results=7)
+    async with transport(handler) as http:
+        places = await GooglePlacesClient(KEY, http).search_nearby(12.97, 77.59, 5000, filters)
+    assert seen["url"] == "https://places.googleapis.com/v1/places:searchText"
+    assert seen["body"] == {
+        "textQuery": "restaurant",
+        "includedType": "restaurant",
+        "locationBias": {
+            "circle": {"center": {"latitude": 12.97, "longitude": 77.59}, "radius": 5000.0}
+        },
+        "minRating": 4.5,
+        "openNow": True,
+        "pageSize": 7,
+    }
+    assert [p.id for p in places] == ["p1"]
