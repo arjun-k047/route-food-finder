@@ -1,6 +1,8 @@
 import { useId, useState, type FormEvent } from "react";
 import type { NearbyRequest, RadiusKm } from "../types";
+import { useMyLocation } from "../geolocation";
 import { Filters } from "./Filters";
+import { LocateButton } from "./LocateButton";
 
 interface Props {
   onSearch: (request: NearbyRequest) => void;
@@ -14,8 +16,7 @@ export function NearbyForm({ onSearch, busy }: Props) {
   const [radius, setRadius] = useState<RadiusKm>(5);
   const [minRating, setMinRating] = useState(4);
   const [openNow, setOpenNow] = useState(false);
-  const [locating, setLocating] = useState(false);
-  const [locateError, setLocateError] = useState<string | null>(null);
+  const { locate, locating, error: locateError } = useMyLocation(setLocation);
   const radiusLabel = useId();
 
   const ready = location.trim() !== "" && !busy;
@@ -28,25 +29,6 @@ export function NearbyForm({ onSearch, busy }: Props) {
       radius_km: radius,
       filters: { min_rating: minRating, open_now: openNow },
     });
-  }
-
-  function useMyLocation() {
-    setLocateError(null);
-    const geo = typeof navigator !== "undefined" ? navigator.geolocation : undefined;
-    const unavailable = () => {
-      setLocating(false);
-      setLocateError("Location is not available. Type a place instead.");
-    };
-    if (!geo) return unavailable();
-    setLocating(true);
-    geo.getCurrentPosition(
-      ({ coords }) => {
-        setLocating(false);
-        setLocation(`${coords.latitude.toFixed(5)},${coords.longitude.toFixed(5)}`);
-      },
-      unavailable,
-      { enableHighAccuracy: false, timeout: 10000, maximumAge: 60000 },
-    );
   }
 
   return (
@@ -62,22 +44,7 @@ export function NearbyForm({ onSearch, busy }: Props) {
             autoComplete="off"
           />
         </label>
-        <button
-          type="button"
-          className="swap locate"
-          onClick={useMyLocation}
-          disabled={locating}
-          aria-label="Use my location"
-          title="Use my location"
-        >
-          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-            <g fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
-              <circle cx="12" cy="12" r="6.5" />
-              <circle cx="12" cy="12" r="2" fill="currentColor" />
-              <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3" />
-            </g>
-          </svg>
-        </button>
+        <LocateButton onClick={locate} busy={locating} />
       </div>
       {locateError && (
         <p className="field-error" role="alert">

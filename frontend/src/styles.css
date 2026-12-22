@@ -242,6 +242,44 @@ main {
   box-shadow: 0 0 0 1px var(--milestone);
 }
 
+/* An action inside a field, at its right edge */
+.field-wrap {
+  position: relative;
+}
+
+.field input.has-action {
+  padding-right: 3rem;
+}
+
+.field-action {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--dust);
+  background: transparent;
+  border: 0;
+  border-radius: 0.5rem;
+  cursor: pointer;
+}
+
+.field-action:hover {
+  color: var(--milestone);
+}
+
+.field-action:focus-visible {
+  outline: 2px solid var(--milestone);
+  outline-offset: -2px;
+}
+
+.field-action:disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+
 .swap {
   display: grid;
   place-items: center;
@@ -655,5 +693,58 @@ main {
 @media (prefers-reduced-motion: reduce) {
   * {
     transition: none !important;
+  }
+}
+
+/* Touch screens: every control at least 44 px tall */
+@media (pointer: coarse) {
+  .mode-option span {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+  }
+
+  .chip span {
+    display: grid;
+    place-items: center;
+    min-height: 2.75rem;
+    min-width: 2.75rem;
+  }
+
+  .toggle {
+    min-height: 2.75rem;
+  }
+
+  .swap {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .order {
+    gap: 0.5rem;
+  }
+
+  .order-option span {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+    padding: 0 0.5rem;
+  }
+
+  .place a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+}
+
+/* Installed app: keep content clear of the gesture bar and notches */
+@media (display-mode: standalone) {
+  .masthead {
+    padding-top: max(0.9rem, env(safe-area-inset-top));
+  }
+
+  .panel-output {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
   }
 }

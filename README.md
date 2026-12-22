@@ -156,6 +156,14 @@ Plain `redis://` is only for a local container on a private Docker network. Use 
 
 The build runs both test suites and fails if either fails. The image runs as a non-root user and listens on `$PORT` (default `8080`), as Cloud Run expects.
 
+## Installing on a phone
+
+The site is an installable web app: a web manifest, icons in the dark theme, and a small service worker (`frontend/public/sw.js`). In Chrome on Android, open the site, then use the menu and choose **Add to home screen**, then **Install**. It opens full screen like an app.
+
+The service worker caches only the site's own shell: the page, its fingerprinted scripts and styles, the manifest and icons. It never caches `/api` responses or anything from Google (map scripts, tiles or place data), which always come from the network. The page is fetched fresh whenever the phone is online, so a new deploy shows at once; offline, the app still opens and explains that it cannot search.
+
+**Use my location** reads the device location only when tapped, and fills the field with a `lat,lng` pair.
+
 ## Google Maps Platform terms
 
 - **Caching:** only place IDs may be stored. This app stores none of the place content (names, ratings, addresses, coordinates); Redis holds counters only.

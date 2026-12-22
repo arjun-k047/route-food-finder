@@ -47,6 +47,21 @@ SECURITY_HEADERS = {
 }
 
 
+# The page, service worker and manifest are checked on every load so a new
+# deploy reaches the installed app at once; fingerprinted assets never change.
+SHELL_PATHS = {"/", "/index.html", "/sw.js", "/manifest.webmanifest"}
+
+
+def cache_policy(path: str) -> str | None:
+    if path.startswith("/api/"):
+        return "no-store"
+    if path.startswith("/assets/"):
+        return "public, max-age=31536000, immutable"
+    if path in SHELL_PATHS:
+        return "no-cache"
+    return None
+
+
 def client_ip(request: Request) -> str:
     """The proxy in front of Cloud Run appends the real client address last."""
     forwarded = request.headers.get("x-forwarded-for")
@@ -156,6 +171,9 @@ def create_app(
         response = await call_next(request)
         for name, value in SECURITY_HEADERS.items():
             response.headers.setdefault(name, value)
+        cache = cache_policy(request.url.path)
+        if cache:
+            response.headers.setdefault("Cache-Control", cache)
         return response
 
     @app.get("/api/health", response_model=HealthResponse)

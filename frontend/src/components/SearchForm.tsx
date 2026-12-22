@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from "react";
 import type { SearchRequest } from "../types";
+import { useMyLocation } from "../geolocation";
 import { Filters } from "./Filters";
+import { LocateButton } from "./LocateButton";
 
 interface Props {
   onSearch: (request: SearchRequest) => void;
@@ -12,6 +14,7 @@ export function SearchForm({ onSearch, busy }: Props) {
   const [destination, setDestination] = useState("");
   const [minRating, setMinRating] = useState(4);
   const [openNow, setOpenNow] = useState(false);
+  const { locate, locating, error: locateError } = useMyLocation(setOrigin);
 
   const ready = origin.trim() !== "" && destination.trim() !== "" && !busy;
 
@@ -34,7 +37,8 @@ export function SearchForm({ onSearch, busy }: Props) {
     <form className="search" onSubmit={submit} aria-label="Route search">
       <div className="route-fields">
         <div className="route-stops">
-          <label className="field field--start">
+          <div className="field-wrap">
+            <label className="field field--start">
             <span className="field-label">From</span>
             <input
               value={origin}
@@ -42,8 +46,11 @@ export function SearchForm({ onSearch, busy }: Props) {
               placeholder="Town, address or lat,lng"
               maxLength={200}
               autoComplete="off"
+              className="has-action"
             />
-          </label>
+            </label>
+            <LocateButton onClick={locate} busy={locating} className="field-action" />
+          </div>
           <label className="field field--end">
             <span className="field-label">To</span>
             <input
@@ -68,6 +75,12 @@ export function SearchForm({ onSearch, busy }: Props) {
           </svg>
         </button>
       </div>
+
+      {locateError && (
+        <p className="field-error" role="alert">
+          {locateError}
+        </p>
+      )}
 
       <Filters
         minRating={minRating}
