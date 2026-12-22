@@ -1,0 +1,35 @@
+export interface SearchFilters {
+  min_rating: number;
+  open_now: boolean;
+}
+
+export interface SearchRequest {
+  origin: string;
+  destination: string;
+  filters: SearchFilters;
+}
+
+export interface Route {
+  encoded_polyline: string;
+  distance_meters: number;
+  duration_seconds: number;
+}
+
+export interface Place {
+  id: string;
+  name: string;
+  rating: number | null;
+  user_rating_count: number | null;
+  address: string | null;
+  latitude: number | null;
+  longitude: number | null;
+  google_maps_uri: string | null;
+  open_now: boolean | null;
+  price_level: string | null;
+}
+
+export interface SearchResponse {
+  route: Route;
+  places: Place[];
+  attribution: string;
+}
