@@ -66,6 +66,7 @@ def settings() -> Settings:
     return Settings(
         google_maps_api_key="test-server-key",
         google_maps_browser_key="test-browser-key",
+        google_maps_map_id="test-map-id",
         rate_limit_per_minute=5,
         daily_google_call_budget=20,
     )

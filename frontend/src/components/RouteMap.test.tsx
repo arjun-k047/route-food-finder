@@ -43,9 +43,16 @@ function fakeMaps() {
       made.polylines.push(this);
     }
   }
-  class FakeMarker extends FakeOverlay {
-    constructor(opts: any) {
-      super(opts);
+  class FakeAdvancedMarker {
+    map: unknown;
+    position: unknown;
+    title: string;
+    content: HTMLElement;
+    constructor(public opts: any) {
+      this.map = opts.map;
+      this.position = opts.position;
+      this.title = opts.title;
+      this.content = opts.content;
       made.markers.push(this);
     }
   }
@@ -56,7 +63,12 @@ function fakeMaps() {
       return this;
     }
   }
-  const ns = { Map: FakeMap, Polyline: FakePolyline, Marker: FakeMarker, LatLngBounds: FakeBounds };
+  const ns = {
+    Map: FakeMap,
+    Polyline: FakePolyline,
+    LatLngBounds: FakeBounds,
+    marker: { AdvancedMarkerElement: FakeAdvancedMarker },
+  };
   return { ns, made };
 }
 
@@ -98,8 +110,9 @@ describe("RouteMap", () => {
     const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
     await waitFor(() => expect(made.markers).toHaveLength(2));
-    expect(made.markers.map((m) => m.opts.title)).toEqual(["Example a", "Example c"]);
-    expect(made.markers[0].opts.position).toEqual({ lat: 10, lng: 76 });
+    expect(made.markers.map((m) => m.title)).toEqual(["Example a", "Example c"]);
+    expect(made.markers[0].position).toEqual({ lat: 10, lng: 76 });
+    expect(made.markers[0].map).toBe(made.maps[0]);
   });
 
   it("clears old overlays when new results arrive", async () => {
@@ -109,9 +122,35 @@ describe("RouteMap", () => {
     await waitFor(() => expect(made.markers).toHaveLength(1));
     rerender(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={[place("b", 11, 77)]} />);
     await waitFor(() => expect(made.markers).toHaveLength(2));
-    expect(made.markers[0].setMap).toHaveBeenCalledWith(null);
+    expect(made.markers[0].map).toBeNull();
     expect(made.polylines[0].setMap).toHaveBeenCalledWith(null);
     expect(made.maps).toHaveLength(1);
+  });
+
+  it("numbers pins in list order, skipping places without coordinates", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    const places = [place("a", 10, 76), place("b", null, null), place("c", 11, 77)];
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
+    await waitFor(() => expect(made.markers).toHaveLength(2));
+    expect(made.markers.map((m) => m.content.textContent)).toEqual(["1", "3"]);
+    expect(made.markers[0].content).toHaveClass("map-pin");
+  });
+
+  it("creates the map with the configured map ID", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" mapId="real-map-id" route={null} places={[]} />);
+    await waitFor(() => expect(made.maps).toHaveLength(1));
+    expect(made.maps[0].opts.mapId).toBe("real-map-id");
+  });
+
+  it("falls back to Google's demo map ID when none is configured", async () => {
+    const { ns, made } = fakeMaps();
+    loader.loadGoogleMaps.mockResolvedValue(ns);
+    render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={null} places={[]} />);
+    await waitFor(() => expect(made.maps).toHaveLength(1));
+    expect(made.maps[0].opts.mapId).toBe("DEMO_MAP_ID");
   });
 
   it("shows the route summary", () => {

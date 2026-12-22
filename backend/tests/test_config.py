@@ -41,3 +41,8 @@ def test_key_not_in_repr(monkeypatch):
     settings = Settings(_env_file=None)
     assert "super-secret-value" not in repr(settings)
     assert "super-secret-value" not in str(settings)
+
+
+def test_map_id_read_from_env(monkeypatch):
+    monkeypatch.setenv("GOOGLE_MAPS_MAP_ID", "abc123")
+    assert Settings(_env_file=None).google_maps_map_id == "abc123"

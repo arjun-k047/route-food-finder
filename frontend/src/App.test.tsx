@@ -30,7 +30,7 @@ function mockFetch(status: number, body: unknown, browserKey = "") {
   const fn = vi.fn((url: string) =>
     Promise.resolve(
       url === "/api/config"
-        ? new Response(JSON.stringify({ maps_browser_key: browserKey }), { status: 200 })
+        ? new Response(JSON.stringify({ maps_browser_key: browserKey, maps_map_id: "" }), { status: 200 })
         : new Response(JSON.stringify(body), { status }),
     ),
   );

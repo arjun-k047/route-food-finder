@@ -9,7 +9,10 @@ from app.main import create_app
 def test_config_returns_browser_key(client):
     response = client.get("/api/config")
     assert response.status_code == 200
-    assert response.json() == {"maps_browser_key": "test-browser-key"}
+    assert response.json() == {
+        "maps_browser_key": "test-browser-key",
+        "maps_map_id": "test-map-id",
+    }
 
 
 def test_config_never_exposes_server_key(client):
@@ -22,6 +25,7 @@ def test_config_is_not_cached(client):
 
 def test_config_without_browser_key(settings, routes_client, places_client, store, clock):
     settings.google_maps_browser_key = ""
+    settings.google_maps_map_id = ""
     app = create_app(
         settings=settings,
         routes_client=routes_client,
@@ -30,7 +34,7 @@ def test_config_without_browser_key(settings, routes_client, places_client, stor
         clock=clock,
     )
     with TestClient(app) as c:
-        assert c.get("/api/config").json() == {"maps_browser_key": ""}
+        assert c.get("/api/config").json() == {"maps_browser_key": "", "maps_map_id": ""}
 
 
 def test_config_makes_no_google_calls(client, routes_client, places_client):
