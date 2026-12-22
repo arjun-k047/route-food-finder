@@ -2,13 +2,13 @@
 
 A web app that finds well-rated restaurants along the road ahead. Enter a starting point and a destination, set a minimum rating, and get restaurants near the driving route, ranked by rating and review count.
 
-> **Status:** early development. The backend and frontend run locally with test fakes. Live Google Maps Platform calls and the interactive map are not yet enabled.
+> **Status:** early development. The app runs locally against live Google Maps Platform APIs. It is not yet deployed.
 
 ## How it works
 
 1. The backend asks the [Google Routes API](https://developers.google.com/maps/documentation/routes) for the driving route and its encoded polyline.
 2. It passes that polyline to [Places API (New) Text Search](https://developers.google.com/maps/documentation/places/web-service/text-search) with `searchAlongRouteParameters`, so results are restaurants along the route rather than near a single point.
-3. Results below the chosen rating are dropped, the rest are sorted by rating and then by review count, and the frontend lists them beside a Google map.
+3. Results below the chosen rating are dropped, the rest are sorted by rating and then by review count, and the frontend lists them beside a Google map that shows the route and a numbered pin for each result.
 
 Redis is used only for per-client rate limiting and a daily cap on Google API calls. No place content is stored.
 
@@ -35,8 +35,10 @@ backend/
   tests/
 frontend/
   src/
-    components/   Search form, results list, map placeholder
+    components/   Search form, results list, Google map
     api.ts        API client
+    mapsLoader.ts Loads the Maps JavaScript API with the runtime browser key
+    polyline.ts   Encoded polyline decoder
 ```
 
 ## API
@@ -44,6 +46,10 @@ frontend/
 ### `GET /api/health`
 
 Returns `{"status": "ok"}`. Makes no external calls.
+
+### `GET /api/config`
+
+Returns `{"maps_browser_key": "..."}`, the referrer-restricted browser key for the Maps JavaScript API. The key is read from the environment at runtime, so it is never part of the frontend build or the repository. The server key is never returned.
 
 ### `POST /api/search`
 
@@ -118,12 +124,25 @@ docker build -t route-food-finder .
 docker run --rm -p 127.0.0.1:8080:8080 --env-file .env route-food-finder
 ```
 
+Open the app at `http://localhost:8080`. The browser key's referrer restriction must include that origin.
+
+To run with Redis locally instead of a hosted instance:
+
+```sh
+docker network create rff-net
+docker run -d --rm --name rff-redis --network rff-net redis:7-alpine
+docker run --rm --network rff-net -p 127.0.0.1:8080:8080 --env-file .env \
+  -e REDIS_URL=redis://rff-redis:6379/0 route-food-finder
+```
+
+Plain `redis://` is only for a local container on a private Docker network. Use `rediss://` for any hosted Redis.
+
 The build runs both test suites and fails if either fails. The image runs as a non-root user and listens on `$PORT` (default `8080`), as Cloud Run expects.
 
 ## Google Maps Platform terms
 
 - **Caching:** only place IDs may be stored. This app stores none of the place content (names, ratings, addresses, coordinates); Redis holds counters only.
-- **Map display:** Places results must be shown with a Google map. The current map area is a placeholder and will be replaced by the Maps JavaScript API before the app is deployed.
+- **Map display:** Places results are shown on a Google map (Maps JavaScript API), which draws Google's logo and data attributions. Without a browser key the map area shows a notice instead.
 - **Attribution:** results are labelled as coming from Google Maps.
 
 See the [Google Maps Platform Terms of Service](https://cloud.google.com/maps-platform/terms) and the [Places API policies](https://developers.google.com/maps/documentation/places/web-service/policies).
