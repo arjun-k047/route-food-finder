@@ -9,6 +9,7 @@ export default function App() {
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<SearchResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lastRequest, setLastRequest] = useState<SearchRequest | null>(null);
   const [browserKey, setBrowserKey] = useState("");
   const [mapId, setMapId] = useState("");
 
@@ -24,6 +25,7 @@ export default function App() {
   async function handleSearch(request: SearchRequest) {
     setBusy(true);
     setError(null);
+    setLastRequest(request);
     try {
       setResult(await searchRoute(request));
     } catch (e) {
@@ -36,21 +38,46 @@ export default function App() {
 
   return (
     <div className="app">
-      <header>
+      <header className="masthead">
         <h1>Route Food Finder</h1>
-        <p>Well-rated restaurants along the road ahead.</p>
+        <p>Well-rated places to eat along the road ahead.</p>
       </header>
       <main>
         <aside className="panel">
           <SearchForm onSearch={handleSearch} busy={busy} />
-          {error && (
-            <p className="error" role="alert">
-              {error}
-            </p>
-          )}
-          {result && <ResultsList places={result.places} attribution={result.attribution} />}
+          <div className="panel-output">
+            {!busy && !result && !error && (
+              <p className="intro">
+                Enter where you are starting and where you are headed. Restaurants rated well by
+                other travellers along that drive will appear here and on the map.
+              </p>
+            )}
+            {busy && (
+              <p className="status" role="status">
+                Finding restaurants along your route…
+              </p>
+            )}
+            {error && (
+              <p className="error" role="alert">
+                {error}
+              </p>
+            )}
+            {!busy && result && lastRequest && (
+              <ResultsList
+                places={result.places}
+                attribution={result.attribution}
+                minRating={lastRequest.filters.min_rating}
+                openNow={lastRequest.filters.open_now}
+              />
+            )}
+          </div>
         </aside>
-        <RouteMap browserKey={browserKey} mapId={mapId} route={result?.route ?? null} places={result?.places ?? []} />
+        <RouteMap
+          browserKey={browserKey}
+          mapId={mapId}
+          route={result?.route ?? null}
+          places={result?.places ?? []}
+        />
       </main>
     </div>
   );

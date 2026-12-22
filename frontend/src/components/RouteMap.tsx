@@ -24,9 +24,10 @@ const INITIAL_VIEW = { center: { lat: 20.6, lng: 78.9 }, zoom: 5 };
 /** Google's shared map ID for development. Set GOOGLE_MAPS_MAP_ID in production. */
 const DEMO_MAP_ID = "DEMO_MAP_ID";
 
+/** A highway milestone: the same marker as the number beside each list entry. */
 function pinContent(number: number): HTMLElement {
   const pin = document.createElement("div");
-  pin.className = "map-pin";
+  pin.className = "milestone milestone--map";
   pin.textContent = String(number);
   return pin;
 }
@@ -51,6 +52,7 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
         const map = new ns.Map(canvas.current, {
           ...INITIAL_VIEW,
           mapId: mapId || DEMO_MAP_ID,
+          colorScheme: "DARK" as google.maps.ColorScheme,
           mapTypeControl: false,
           streetViewControl: false,
         });
@@ -75,8 +77,8 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
     const line = new ns.Polyline({
       path,
       map,
-      strokeColor: "#1a73e8",
-      strokeOpacity: 0.85,
+      strokeColor: "#F2B630",
+      strokeOpacity: 0.95,
       strokeWeight: 5,
     });
     overlays.current.push(() => line.setMap(null));
@@ -108,9 +110,16 @@ export function RouteMap({ browserKey, mapId = "", route, places, loader = loadG
           {!browserKey && <p>The map is not configured on this server.</p>}
           {failed && <p>The map could not be loaded.</p>}
           {route && (
-            <p className="route-summary">
-              {formatDistance(route.distance_meters)} · {formatDuration(route.duration_seconds)}
-            </p>
+            <dl className="route-summary">
+              <div>
+                <dt>Distance</dt>
+                <dd>{formatDistance(route.distance_meters)}</dd>
+              </div>
+              <div>
+                <dt>Drive time</dt>
+                <dd>{formatDuration(route.duration_seconds)}</dd>
+              </div>
+            </dl>
           )}
         </div>
       )}
