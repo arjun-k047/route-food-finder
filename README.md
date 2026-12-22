@@ -49,7 +49,7 @@ Returns `{"status": "ok"}`. Makes no external calls.
 
 ### `GET /api/config`
 
-Returns `{"maps_browser_key": "..."}`, the referrer-restricted browser key for the Maps JavaScript API. The key is read from the environment at runtime, so it is never part of the frontend build or the repository. The server key is never returned.
+Returns `{"maps_browser_key": "...", "maps_map_id": "..."}`, the referrer-restricted browser key for the Maps JavaScript API. The key is read from the environment at runtime, so it is never part of the frontend build or the repository. The server key is never returned.
 
 ### `POST /api/search`
 
@@ -86,6 +86,7 @@ All settings come from environment variables. Copy `.env.example` to `.env` for 
 | --- | --- | --- |
 | `GOOGLE_MAPS_API_KEY` | Server key for the Routes API and Places API (New). Never sent to the browser. | empty (search disabled) |
 | `GOOGLE_MAPS_BROWSER_KEY` | Browser key for the Maps JavaScript API, restricted by HTTP referrer. | empty |
+| `GOOGLE_MAPS_MAP_ID` | Map ID for the Maps JavaScript API, required by Advanced Markers. Create one in the Cloud console under Google Maps Platform > Map management (type JavaScript). | empty (uses Google's `DEMO_MAP_ID`, for development only) |
 | `REDIS_URL` | Redis connection URL. Use `rediss://` for TLS. Empty uses an in-memory store. | empty |
 | `RATE_LIMIT_PER_MINUTE` | Searches allowed per client IP per minute. | `10` |
 | `DAILY_GOOGLE_CALL_BUDGET` | Google calls allowed per UTC day across all users. Each search uses up to two. | `200` |
