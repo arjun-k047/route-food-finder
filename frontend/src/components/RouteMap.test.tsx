@@ -134,7 +134,7 @@ describe("RouteMap", () => {
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" route={route} places={places} />);
     await waitFor(() => expect(made.markers).toHaveLength(2));
     expect(made.markers.map((m) => m.content.textContent)).toEqual(["1", "3"]);
-    expect(made.markers[0].content).toHaveClass("map-pin");
+    expect(made.markers[0].content).toHaveClass("milestone");
   });
 
   it("creates the map with the configured map ID", async () => {
@@ -143,6 +143,7 @@ describe("RouteMap", () => {
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="k" mapId="real-map-id" route={null} places={[]} />);
     await waitFor(() => expect(made.maps).toHaveLength(1));
     expect(made.maps[0].opts.mapId).toBe("real-map-id");
+    expect(made.maps[0].opts.colorScheme).toBe("DARK");
   });
 
   it("falls back to Google's demo map ID when none is configured", async () => {
@@ -155,7 +156,9 @@ describe("RouteMap", () => {
 
   it("shows the route summary", () => {
     render(<RouteMap loader={loader.loadGoogleMaps} browserKey="" route={route} places={[]} />);
-    expect(within(screen.getByRole("region", { name: "Map" })).getByText("142 km · 2 h 30 min")).toBeInTheDocument();
+    const map = within(screen.getByRole("region", { name: "Map" }));
+    expect(map.getByText("142 km")).toBeInTheDocument();
+    expect(map.getByText("2 h 30 min")).toBeInTheDocument();
   });
 
   it("shows an error when Google Maps fails to load", async () => {

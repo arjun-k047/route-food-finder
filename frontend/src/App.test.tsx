@@ -72,7 +72,8 @@ describe("App", () => {
     render(<App />);
     await search();
     const map = screen.getByRole("region", { name: "Map" });
-    expect(await within(map).findByText("142 km · 2 h 30 min")).toBeInTheDocument();
+    expect(await within(map).findByText("142 km")).toBeInTheDocument();
+    expect(within(map).getByText("2 h 30 min")).toBeInTheDocument();
   });
 
   it("shows Google attribution with results", async () => {
@@ -86,7 +87,8 @@ describe("App", () => {
     mockFetch(200, { ...result, places: [] });
     render(<App />);
     await search();
-    expect(await screen.findByText(/no restaurants matched/i)).toBeInTheDocument();
+    expect(await screen.findByText("No restaurants rated 4.0 or higher along this route.")).toBeInTheDocument();
+    expect(screen.getByText(/try 3\.5 and up/i)).toBeInTheDocument();
   });
 
   it("shows the server's error message", async () => {
@@ -94,6 +96,32 @@ describe("App", () => {
     render(<App />);
     await search();
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many searches. Please wait a moment.");
+  });
+
+  it("explains what to enter before the first search", () => {
+    mockFetch(200, result);
+    render(<App />);
+    expect(screen.getByText(/enter where you are starting and where you are headed/i)).toBeInTheDocument();
+  });
+
+  it("announces that a search is in progress", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) =>
+      url === "/api/config"
+        ? Promise.resolve(new Response(JSON.stringify({ maps_browser_key: "", maps_map_id: "" })))
+        : new Promise(() => {}),
+    ));
+    render(<App />);
+    await search();
+    expect(await screen.findByRole("status")).toHaveTextContent("Finding restaurants along your route…");
+  });
+
+  it("marks restaurants that are open now", async () => {
+    mockFetch(200, result);
+    render(<App />);
+    await search();
+    const item = within(await screen.findByRole("list", { name: "Restaurants" })).getByRole("listitem");
+    expect(item).toHaveTextContent("Open now");
+    expect(within(item).getByText("1")).toHaveClass("milestone");
   });
 
   it("fetches the runtime map config on load", async () => {
